@@ -46,6 +46,6 @@ if(import.meta.main){
       proc.stdin.on('error',()=>reject(Error('Request input failed')))
       proc.stdin.end(input)
     })
-    await runHarold({model,complete})
+    await runHarold({model,complete,segmentsOnly:process.argv.includes('--segments')})
   }
 }

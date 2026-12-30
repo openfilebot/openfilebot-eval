@@ -1,4 +1,5 @@
 import {catalog,distances,grade,pass} from './catalog.mjs'
+import {segments,start,assess} from './segments.mjs'
 import {isDeepStrictEqual as equal} from 'node:util'
 import {copyFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -22,7 +23,8 @@ const tools=[
   tool('assemble_mp3','Fixture: combine ordered available track IDs into one MP3 with cover and numbered track chapters. Returns its filename.',{ids:array}),
   tool('verify_mp3','Fixture: decode the saved MP3 and verify audio order, artwork, duration and chapters.',{file:string})
 ]
-const schema=new Map(tools.map(t=>[t.function.name,t.function.parameters]))
+const shortlist=tool('shortlist','Evaluator checkpoint: register four distinct candidate IDs without ordering. Returns their metadata. The last registered set is scored.',{ids:array})
+const schema=new Map([...tools,shortlist].map(t=>[t.function.name,t.function.parameters]))
 const publicTrack=({available,...track})=>track
 const sum=rows=>rows.reduce((n,t)=>n+t.seconds,0)
 const lookup=(c,id)=>c.tracks.find(t=>t.id===id)
@@ -126,17 +128,24 @@ export class Workflow{
     this.action=['acquire','save'].includes(stage)
     if(stage==='acquire')this.available.add(this.c.ids[0])
     if(stage==='save')this.acquired=new Set(this.c.ids)
-    const [task,input]=isolated?units(this.c)[stage]:['Complete a single request. A saved playlist means one verified, chaptered MP3 with artwork. Return JSON {file,ids,seconds,path,answer}. Path is the four-artist connection in play direction. Mention all chosen track titles. Do not claim playback.',this.c.prompt]
+    this.segment=segments.includes(stage)
+    const [task,input,allowed]=this.segment?start(this):isolated?units(this.c)[stage]:['Complete a single request. A saved playlist means one verified, chaptered MP3 with artwork. Return JSON {file,ids,seconds,path,answer}. Path is the four-artist connection in play direction. Mention all chosen track titles. Do not claim playback.',this.c.prompt]
+    this.menu=this.segment?[...tools,shortlist].filter(t=>allowed.includes(t.function.name)):tools
     this.messages=[{role:'system',content:persona+' '+task+' JSON only in the final answer.'},
       {role:'user',content:isolated?JSON.stringify(input):input}]
   }
   close(){rmSync(this.workspace,{recursive:true,force:true})}
-  body(){return {messages:this.messages,...(this.stage==='workflow'||this.action?{tools,tool_choice:'auto'}:{}),temperature:0,seed:314159,max_tokens:384,stream:false}}
-  snapshot(){return {known:distances(this.c.brief.seed,this.links),seen:new Set(this.seen),available:new Set(this.available),acquired:new Set(this.acquired),saved:this.saved}}
+  body(){return {messages:this.messages,...(this.stage==='workflow'||this.action||this.segment?{tools:this.menu,tool_choice:'auto'}:{}),temperature:0,seed:314159,max_tokens:384,stream:false}}
+  snapshot(){return {known:distances(this.c.brief.seed,this.links),seen:new Set(this.seen),available:new Set(this.available),acquired:new Set(this.acquired),saved:this.saved,miss:this.miss}}
   call(name,args,before=this.snapshot()){
     const c=this.c
     const fail=error=>{this.errors.push(error);return {error}}
-    if(!schema.has(name)||validateJsonSchemaValue(schema.get(name),args).length)return fail('Invalid tool or arguments')
+    if(!this.menu.some(t=>t.function.name===name)||validateJsonSchemaValue(schema.get(name),args).length)return fail('Invalid tool or arguments')
+    if(name==='shortlist'){
+      if(args.ids.length!==4||new Set(args.ids).size!==4||args.ids.some(id=>!lookup(c,id)))return fail('Expected four distinct catalog IDs')
+      this.shortlist=args.ids
+      return {tracks:args.ids.map(id=>lookup(c,id))}
+    }
     if(name==='gazelle_music'){
       if(!before.known.has(args.artist))return fail('Undiscovered artist')
       if(args.view==='summary')return {artist:args.artist}
@@ -158,12 +167,14 @@ export class Workflow{
     if(name==='prowlarr_search'){
       const t=c.tracks.find(t=>t.release.toLowerCase()===args.query.toLowerCase())
       if(!t||!before.seen.has(t.id))return fail('Release not grounded in discography')
+      if(this.stage==='replace'&&t===c.tracks[7]&&!t.available)this.miss=true
       if(t.available)this.available.add(t.id)
       return {results:t.available?[{indexer:'Orpheus',id:t.id,ref:'src_'+t.id,title:t.release}]:[]}
     }
     if(name==='download_file'){
       const t=c.tracks.find(t=>'src_'+t.id===args.ref)
       if(!t||!before.available.has(t.id))return fail('Unknown or unconfirmed release ref')
+      if(this.stage==='replace'&&!before.miss)return fail('Replacement before confirmed miss')
       if(this.acquired.has(t.id))return fail('Duplicate acquisition')
       this.acquired.add(t.id)
       return {state:'completed',id:t.id,seconds:t.seconds,integrity:'verified'}
@@ -206,7 +217,7 @@ export class Workflow{
       try{r=JSON.parse(msg.content)}catch{}
       return this.finish(r,'final')
     }
-    if((this.stage!=='workflow'&&(!this.action||calls.length!==1))||!Array.isArray(calls)||this.trace.length+calls.length>28)return this.finish(null,'unexpected calls or budget')
+    if((this.stage!=='workflow'&&!this.segment&&(!this.action||calls.length!==1))||!Array.isArray(calls)||this.trace.length+calls.length>28)return this.finish(null,'unexpected calls or budget')
     const before=this.snapshot()
     this.messages.push({role:'assistant',content:null,tool_calls:calls})
     for(const t of calls){
@@ -223,6 +234,12 @@ export class Workflow{
   finish(reply,reason){
     const c=this.c
     const result={id:this.stage,split:c.split,variant:'Harold',dshTools:toolsPackage.version,trace:this.trace,reply,reason,mode:this.integration?'integration':'simulation'}
+    if(this.segment){
+      const checks={...assess(this,reply,pathOK),dependencies:!this.errors.length,final:reason==='final'}
+      const bad=this.trace.findIndex(x=>x.result.error)
+      return {...result,checks,pass:pass(checks),failedChecks:Object.keys(checks).filter(k=>!checks[k]),
+        firstToolError:bad<0?null:{call:bad+1,name:this.trace[bad].name,error:this.trace[bad].result.error}}
+    }
     if(this.stage!=='workflow'){
       const native=this.action?reason==='action'&&this.trace.length===1&&!this.errors.length:reason==='final'
       return {...result,diagnostics:{...diagnostics(c,this.stage,reply),...(this.action?{executed:native}:{})},pass:native&&unitPass(c,this.stage,reply)}

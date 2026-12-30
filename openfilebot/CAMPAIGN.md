@@ -14,6 +14,21 @@ A saved playlist is **one MP3**, not a list or manifest. The one-intent workflow
 
 Source contracts in the sibling OpenFileBot checkout: docker/profile.patch.yml (named acquisition and exactly-once), playbooks/music/bot.md (discovery and first delivery), playbooks/music/skills/acquisition/SKILL.md (source selection and stall handling), playbooks/music/skills/chaptering/SKILL.md, and playbooks/music/skills/release-gating/SKILL.md. A specific album starts with Prowlarr; discovery needs a candidate graph; search-only must not acquire. Delivery needs acquisition and verification, and a gated release requires chapter and artwork checks, gate and treasury checks, seal, pin, catalog and byte-identical trial decryption before announcement. These later release checks are isolated probes, not end-to-end production coverage.
 
+## Intermediate workflows
+
+Each segment starts a clean conversation with one goal and a trusted checkpoint, never the output of a previous attempt. The evaluator limits available tools to the relevant operations. There are no corrective user turns. These synthetic tasks measure composition with support, not independent end-to-end success.
+
+| ID | Starting state and required evidence | Maximum model turns including final answer |
+| --- | --- | ---: |
+| discover | Seed and direction only. Ground a three-link Gazelle/Geo path and four corresponding instrumental candidates in observed discographies. No availability required. | 11 |
+| curate | Candidate catalog with availability and relationships. Register a feasible set via the evaluator-only shortlist tool, sequence that same set and report its duration. | 4 |
+| replace | Requested track and alternatives. Observe a search miss, confirm a suitable replacement and acquire exactly once. Parallel searches are valid, speculative downloads are not. | 6 |
+| deliver | Approved order of acquired tracks. Assemble one MP3, verify the actual returned file and report matching order, duration and verification. | 4 |
+
+Offline controls exercise all three levels on both splits. Only development cases are eligible for API use. The device runner accepts a trailing `--segments` to select just the four intermediate cases (25 requests maximum). Without it, the original workflow and 18 probes remain the default (36 maximum). Both modes share the same cumulative 36-request guard; the two worst cases cannot fit together. No automatic budget reset or expansion. A segment-only launch checks remaining capacity before dispatch.
+
+The scorecard separates pass counts, failed checks, observed tool errors, turn counts, and untested cases. Its comparisons pair each segment with related atomic probes. A mismatch suggests where to investigate, not a causal diagnosis. Missing evidence is marked incomplete; no score is imputed. There is only one synthetic case per segment per split, so this is not a statistical complexity threshold.
+
 ## Archived broader evaluation
 
 Device only. No Cloud relay. Run `node media/device.mjs --check` to check for the bundled Windows credential helper without using the network. If absent, keep testing offline. Only a current approved vault handle for OpenRouter may be supplied to the device runner; never pass a raw key. The pilot pins tencent/hy4.1-flash and a cumulative limit of 36 requests.

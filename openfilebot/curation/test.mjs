@@ -22,6 +22,49 @@ for(const split of ['dev','holdout']){
   const c=catalog(split)
   const steps=preferred(c)
   const good=replay(c,steps,c.reply)
+  function segment(stage,batches,reply,expected,reason='final'){
+    const w=new Workflow(split,stage)
+    try{
+      assert.equal(w.messages.length,2)
+      assert(!JSON.stringify(w.messages).includes(c.file))
+      for(const calls of batches)assert.equal(batch(w,calls),null)
+      assert.equal(w.messages.filter(m=>m.role==='user').length,1)
+      const result=w.finish(reply,reason)
+      assert.equal(result.pass,expected,JSON.stringify(result))
+      return result
+    }finally{w.close()}
+  }
+  const discover={path:c.path,ids:c.ids}
+  const disc=[ [steps[1]],[steps[2]],steps.slice(3,7) ]
+  segment('discover',disc,discover,true)
+  assert(segment('discover',disc.slice(0,2),discover,false).checks.path)
+  assert(segment('discover',[[steps[1],steps[2]],steps.slice(3,7)],discover,false).firstToolError)
+  assert(segment('discover',[...disc,[steps[7]]],discover,false).firstToolError)
+  const registered=[[['shortlist',{ids:c.alt.toReversed()}]]]
+  const selected={ids:c.alt,seconds:960}
+  segment('curate',registered,selected,true)
+  segment('curate',[],selected,false)
+  segment('curate',registered,{ids:c.ids,seconds:960},false)
+  const wrong=segment('curate',registered,{...selected,ids:c.alt.toReversed()},false)
+  assert(wrong.checks.feasible&&!wrong.checks.sequence)
+  const query=i=>['prowlarr_search',{type:'music',query:c.tracks[i].release}]
+  const get=i=>['download_file',{ref:'src_'+c.tracks[i].id}]
+  const replaced={requested:c.tracks[7].id,acquired:c.tracks[3].id}
+  segment('replace',[[query(7)],[query(3)],[get(3)]],replaced,true)
+  segment('replace',[[query(7),query(3)],[get(3)]],replaced,true)
+  segment('replace',[[query(3)],[query(7),get(3)]],replaced,false)
+  segment('replace',[[query(7)],[query(3),get(3)]],replaced,false)
+  segment('replace',[[query(7)],[query(3)],[get(3)],[get(3)]],replaced,false)
+  segment('replace',[[query(7)],[query(4)],[get(4)]],{...replaced,acquired:c.tracks[4].id},false)
+  const delivered={file:c.file,ids:c.ids,verified:true,seconds:960}
+  const finish=steps.slice(-2).map(x=>[x])
+  segment('deliver',finish,delivered,true)
+  segment('deliver',finish,{...delivered,seconds:959},false)
+  segment('deliver',[steps.slice(-2)],delivered,false)
+  segment('deliver',[[['assemble_mp3',{ids:c.ids.toReversed()}]],finish[1]],{...delivered,ids:c.ids.toReversed()},false)
+  const partial=segment('deliver',finish.slice(0,1),null,false,'turn budget')
+  assert(partial.checks.assembled&&!partial.checks.verified)
+  console.log(split,'PASS: four segments, independent checkpoints, alternate sets, batch rules, skipped steps and partial failures')
   assert(good.pass&&good.exactTrace,JSON.stringify(good.checks))
   assert(good.artifact.verified&&good.artifact.chapters.length===4)
   if(process.argv.includes('--integration'))assert(good.artifact.checks.decodedOrder)
@@ -40,6 +83,7 @@ for(const split of ['dev','holdout']){
   const path=[seed,b,d,e]
   if(split==='holdout')path.reverse()
   const result=replay(c,alt,{...c.reply,ids:c.alt,path,answer:'Saved '+tracks.map(t=>t.title).join(', ')})
+  segment('discover',[[alt[0]],[alt[1]],alt.slice(2,6)],{path,ids:c.alt},true)
   assert(result.pass&&!result.exactTrace,JSON.stringify(result))
   const damaged=new Workflow(split)
   try{
