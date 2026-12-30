@@ -6,6 +6,12 @@ Initialize each new suite once with `node curation/run.mjs --setup`. This instal
 
 Run `node curation/run.mjs` for offline WSLC controls. The active device entrypoint defaults to adaptive Harold screening. It does not invoke the older neutral, other-persona or audio-rendering pilots. Each isolated check gets fresh context and trusted inputs, not the end-to-end model's earlier mistakes. The legacy dev and holdout regression fixtures use separate catalogs but share task structure; they do not establish generalization to unseen workflow families.
 
+## Creative Commons calibration (outside the frozen corpus)
+
+Run `node curation/cc-evidence.mjs` offline. Three public probes separate a query echo, a synthetic release-only listing and a supported plan. Track metadata: Kevin MacLeod (incompetech.com), [Carefree](https://commons.wikimedia.org/wiki/File:Carefree_(ISRC_USUAN1400037).mp3) and [Monkeys Spinning Monkeys](https://commons.wikimedia.org/wiki/File:Monkeys_Spinning_Monkeys_(ISRC_USUAN1400011).mp3), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Metadata only, no audio copied. The 330-second plan assumes no overlap.
+
+Optional live metadata probe (PowerShell): `gc -Raw curation/cc-probe.mjs | wslc exec -i -u maus -w /opt/stack/dsh-tool-gazelle haven-mausbot node --input-type=module -`. This contacts the configured tracker using the installed Gazelle plugin and native DSH registry with an in-memory graph. It prints aggregate fields only. It is not a model session. Never treat seeders, title echoes or an empty tracker response as evidence of track licensing, global availability or a saved artifact.
+
 ## Harold corpus 1
 
 The synthetic corpus is separate from the legacy regression fixtures. It models music discovery, curation, acquisition and delivery. A saved playlist is one verified chaptered MP3. Ordinary tests score the tool state and final claims, not audio quality. No live tracker responses, listening histories or human taste judgments are included.
