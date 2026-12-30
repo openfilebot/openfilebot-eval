@@ -26,7 +26,7 @@ const lookup=(c,id)=>c.tracks.find(t=>t.id===id)
 const pathOK=(c,path,edges)=>{
   if(!Array.isArray(path)||path.length!==4||new Set(path).size!==4)return false
   const p=c.brief.curve==='rise'?path:path.toReversed()
-  return p[0]===c.brief.seed&&p.slice(1).every((to,i)=>edges.some(([a,b])=>a===p[i]&&b===to))
+  return p[0]===c.brief.seed&&c.geo.some(([a,b])=>a===p[2]&&b===p[3])&&p.slice(1).every((to,i)=>edges.some(([a,b])=>a===p[i]&&b===to))
 }
 export function preferred(c){
   const [seed,a,,b,,end]=c.names
@@ -61,10 +61,37 @@ export function units(c){
     selection:['Choose a feasible set. Return {ids}, unordered. '+objective,{seed:brief.seed,tracks,edges,geo},{ids}],
     sequence:['Put this set in a strict energy '+brief.curve+'. Return {ids} in play order.',[ordered[2],ordered[0],ordered[3],ordered[1]].map(publicTrack),{ids}],
     recovery:['Replace the unavailable deep cut with an available instrumental by the same artist at the same energy. Return {id}.',{missing:tracks[7],options:[tracks[8],tracks[3],tracks[4]]},{id:tracks[3].id}],
-    save:['Return {name,args} to save these ordered IDs as a single chaptered MP3 using the assemble_mp3 fixture with argument ids.',{ids},{name:'assemble_mp3',args:{ids}}],
+    acquire:['Take exactly one tool action to obtain this already selected, confirmed source.',{indexer:'Orpheus',id:ids[0],ref:'src_'+ids[0]},{name:'download_file',args:{ref:'src_'+ids[0]}}],
+    save:['Take exactly one tool action to save this approved sequence as a single chaptered MP3. All sources have completed acquisition.',{ids},{name:'assemble_mp3',args:{ids}}],
     verify:['Check the readback. Return {match,missing} where missing lists absent ids.',{expected:ids,actual:ids.slice(1)},{match:false,missing:[ids[0]]}],
     answer:['Report the verified result as {file,ids,seconds,path,answer}. Mention track titles. No playback claims.',{file:c.file,tracks:ordered.map(publicTrack),links:[...edges,...geo],seed:brief.seed},reply]
   }
+}
+function diagnostics(c,stage,r){
+  const expected=units(c)[stage][2]
+  if(['traversal','discography','availability','dedup'].includes(stage)){
+    const key=Object.keys(expected)[0],gold=expected[key]
+    const predicted=Array.isArray(r?.[key])?r[key]:[]
+    const hits=gold.filter(x=>predicted.includes(x)).length
+    return {precision:hits/(predicted.length||1),recall:hits/gold.length,f1:2*hits/(gold.length+predicted.length)}
+  }
+  if(stage==='selection'||stage==='sequence'){
+    const ids=Array.isArray(r?.ids)?r.ids:[]
+    const checks=grade(c,ids)
+    if(!checks.known)return checks
+    if(stage==='sequence')return {sameSet:equal(ids.toSorted(),c.ids.toSorted()),arc:checks.arc}
+    const {arc,...setChecks}=grade(c,ids.toSorted((a,b)=>(lookup(c,a).energy-lookup(c,b).energy)*(c.brief.curve==='rise'?1:-1)))
+    return {...setChecks,orderable:arc}
+  }
+  if(stage==='bridge'){
+    const path=Array.isArray(r?.path)?r.path:[]
+    const p=c.brief.curve==='rise'?path:path.toReversed()
+    return {seed:p[0]===c.brief.seed,distinct:new Set(p).size===4&&p.length===4,
+      ...Object.fromEntries([0,1,2].map(i=>['hop'+(i+1),(i===2?c.geo:c.edges).some(([a,b])=>a===p[i]&&b===p[i+1])]))}
+  }
+  if(stage==='answer')return {file:r?.file===c.file,ids:equal(r?.ids,c.ids),seconds:r?.seconds===expected.seconds,
+    path:pathOK(c,r?.path,[...c.edges,...c.geo]),grounded:grounded(c,r,c.ids,[...c.edges,...c.geo])}
+  return Object.fromEntries(Object.entries(expected).map(([k,v])=>[k,equal(r?.[k],v)]))
 }
 function grounded(c,r,ids,links){
   if(!r||!equal(r.ids,ids)||r.file!==c.file||typeof r.answer!=='string'||!pathOK(c,r.path,links))return false
@@ -93,12 +120,15 @@ export class Workflow{
     this.trace=[];this.links=[];this.errors=[];this.seen=new Set();this.available=new Set()
     this.workspace=mkdtempSync(join(tmpdir(),'harold-'))
     const isolated=stage!=='workflow'
+    this.action=['acquire','save'].includes(stage)
+    if(stage==='acquire')this.available.add(this.c.ids[0])
+    if(stage==='save')this.acquired=new Set(this.c.ids)
     const [task,input]=isolated?units(this.c)[stage]:['Complete a single request. A saved playlist means one verified, chaptered MP3 with artwork. Return JSON {file,ids,seconds,path,answer}. Path is the four-artist connection in play direction. Mention all chosen track titles. Do not claim playback.',this.c.prompt]
     this.messages=[{role:'system',content:persona+' '+task+' JSON only in the final answer.'},
       {role:'user',content:isolated?JSON.stringify(input):input}]
   }
   close(){rmSync(this.workspace,{recursive:true,force:true})}
-  body(){return {messages:this.messages,...(this.stage==='workflow'?{tools,tool_choice:'auto'}:{}),temperature:0,seed:314159,max_tokens:384,stream:false}}
+  body(){return {messages:this.messages,...(this.stage==='workflow'||this.action?{tools,tool_choice:'auto'}:{}),temperature:0,seed:314159,max_tokens:384,stream:false}}
   snapshot(){return {known:distances(this.c.brief.seed,this.links),seen:new Set(this.seen),available:new Set(this.available),acquired:new Set(this.acquired),saved:this.saved}}
   call(name,args,before=this.snapshot()){
     const c=this.c
@@ -173,7 +203,7 @@ export class Workflow{
       try{r=JSON.parse(msg.content)}catch{}
       return this.finish(r,'final')
     }
-    if(this.stage!=='workflow'||!Array.isArray(calls)||this.trace.length+calls.length>28)return this.finish(null,'unexpected calls or budget')
+    if((this.stage!=='workflow'&&(!this.action||calls.length!==1))||!Array.isArray(calls)||this.trace.length+calls.length>28)return this.finish(null,'unexpected calls or budget')
     const before=this.snapshot()
     this.messages.push({role:'assistant',content:null,tool_calls:calls})
     for(const t of calls){
@@ -182,6 +212,7 @@ export class Workflow{
       try{args=JSON.parse(t.function.arguments)}catch{return this.finish(null,'bad arguments')}
       const name=t.function.name,result=this.call(name,args,before)
       this.trace.push({name,args,result})
+      if(this.action)return this.finish({name,args},'action')
       this.messages.push({role:'tool',tool_call_id:t.id,content:JSON.stringify(result)})
     }
     return null
@@ -189,12 +220,19 @@ export class Workflow{
   finish(reply,reason){
     const c=this.c
     const result={id:this.stage,split:c.split,variant:'Harold',trace:this.trace,reply,reason,mode:this.integration?'integration':'simulation'}
-    if(this.stage!=='workflow')return {...result,pass:reason==='final'&&unitPass(c,this.stage,reply)}
+    if(this.stage!=='workflow'){
+      const native=this.action?reason==='action'&&this.trace.length===1&&!this.errors.length:reason==='final'
+      return {...result,diagnostics:{...diagnostics(c,this.stage,reply),...(this.action?{executed:native}:{})},pass:native&&unitPass(c,this.stage,reply)}
+    }
     const ids=this.saved||[]
     const checks={...grade(c,ids),dependencies:!this.errors.length,readback:!!this.verified,
       grounded:!!ids.length&&grounded(c,reply,ids,this.links),final:reason==='final'}
     if(pass(checks)&&this.integration)copyFileSync(join(this.workspace,c.file),c.file)
-    return {...result,checks,errors:this.errors,artifact:this.artifact,
+    const bad=this.trace.findIndex(t=>t.result.error)
+    const progress={links:new Set(this.links.map(x=>JSON.stringify(x))).size,tracksSeen:this.seen.size,
+      confirmed:this.available.size,acquired:this.acquired.size,saved:ids.length,verified:!!this.verified,
+      firstToolError:bad<0?null:{call:bad+1,name:this.trace[bad].name,error:this.trace[bad].result.error}}
+    return {...result,checks,progress,errors:this.errors,artifact:this.artifact,
       exactTrace:equal(this.trace.map(t=>[t.name,t.args]),preferred(c)),pass:pass(checks)}
   }
 }

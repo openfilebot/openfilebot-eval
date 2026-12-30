@@ -57,8 +57,25 @@ for(const split of ['dev','holdout']){
   for(const [stage,[,,expected]] of Object.entries(units(c))){
     const w=new Workflow(split,stage)
     try{
-      assert(!w.body().tools)
-      assert(w.finish(expected,'final').pass,stage)
+      if(['acquire','save'].includes(stage)){
+        assert(w.body().tools)
+        assert(!w.step({finish_reason:'stop',message:{content:JSON.stringify(expected)}}).pass)
+        assert(batch(w,[[expected.name,expected.args]]).pass,stage)
+      }else{
+        assert(!w.body().tools)
+        assert(w.finish(expected,'final').pass,stage)
+      }
+      if(stage==='traversal'){
+        const partial=w.finish({artists:expected.artists.slice(0,1)},'final')
+        assert(!partial.pass)
+        assert.deepEqual(partial.diagnostics,{precision:1,recall:0.5,f1:2/3})
+      }
+      if(stage==='bridge'){
+        const wrong=[seed,b,c.names[1],c.names[3]]
+        if(split==='holdout')wrong.reverse()
+        assert(!w.finish({path:wrong},'final').pass)
+      }
+      if(stage==='selection')assert(w.finish({ids:c.alt.toReversed()},'final').pass)
       assert(!w.finish({},'final').pass,stage)
     }finally{w.close()}
   }

@@ -16,7 +16,16 @@ function prepare(integration=false){
   console.log(cmd('exec','-w',tmp,container,'node','test.mjs',...(integration?['--integration']:[])))
   if(integration)cmd('exec','-w',tmp,container,'rm','-f','discovery.mp3','cooldown.mp3')
 }
-const stages=['workflow','intent','traversal','bridge','discography','availability','dedup','selection','sequence','recovery','save','verify','answer','routing','source','uncertain','chapters','delivery']
+const stages=['workflow','intent','traversal','bridge','discography','availability','dedup','selection','sequence','recovery','acquire','save','verify','answer','routing','source','uncertain','chapters','delivery']
+function report(rows){
+  const workflow=rows.find(r=>r.id==='workflow')
+  const isolated=rows.filter(r=>r.id!=='workflow')
+  return {suite,model:rows[0].model,split:rows[0].split,
+    autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace}:null,
+    isolated:{passed:isolated.filter(r=>r.pass).length,tested:isolated.length,
+      stages:Object.fromEntries(isolated.map(r=>[r.id,{pass:r.pass,reason:r.reason,...r.diagnostics}]))},
+    untested:stages.filter(id=>!rows.some(r=>r.id===id))}
+}
 export async function runHarold({model,complete}){
   if(model!=='tencent/hy4.1-flash'||halt())throw Error('Pilot unavailable')
   const out='results/harold-'+suite
@@ -32,12 +41,16 @@ export async function runHarold({model,complete}){
       budget.used++;save(ledger,budget)
     }
     worker=bridge('worker.mjs',tmp)
+    const rows=[]
     for(const id of stages){
       const path=out+'/'+id+'.json'
-      if(existsSync(path))continue
-      const result=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns:id==='workflow'?18:1})
-      save(path,{...result,suite,provider:'openrouter'})
-      console.log(id,result.pass,result.turns)
+      if(!existsSync(path)){
+        const result=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns:id==='workflow'?18:1})
+        save(path,{...result,suite,provider:'openrouter'})
+        console.log(id,result.pass,result.turns)
+      }
+      rows.push(JSON.parse(readFileSync(path)))
+      save(out+'/scorecard.json',report(rows))
     }
   }finally{worker?.end();unlinkSync(lock)}
 }
@@ -70,14 +83,27 @@ if(import.meta.main){
     assert(replay.pass&&replay.exactTrace&&replay.artifact.simulated)
     assert(requests+stages.length-1<=36)
     console.log('PASS: one-intent serial replay;',requests,'workflow requests +',stages.length-1,'unit requests')
+    const rows=[]
     for(const id of stages){
       let count=0
       const r=await episode(worker,async body=>{
         if(!body.messages[0].content.includes('Harold')||body.messages.length!==2)throw Error('Context contamination')
+        if(id==='sequence')return {choices:[{message:{content:JSON.stringify({ids:c.ids})},finish_reason:'stop'}]}
+        if(id==='acquire'||id==='save'){
+          const [name,args]=actions[id==='save'?15:11]
+          return {choices:[{finish_reason:'tool_calls',message:{tool_calls:[{type:'function',id:'probe',function:{name,arguments:JSON.stringify(args)}}]}}]}
+        }
         return {choices:[{message:{content:'{}'},finish_reason:'stop'}]}
       },{id,variant:'Harold',model:'offline-control',charge(){count++}})
-      if(r.pass||count!==1)throw Error('Blank response improperly accepted')
+      assert.equal(r.pass,['sequence','acquire','save'].includes(id),id)
+      assert.equal(count,1)
+      rows.push(r)
     }
-    console.log(suite,'PASS: isolated Harold contexts; 18 empty responses rejected. No API calls.')
+    const score=report(rows)
+    assert(!score.autonomous.pass&&score.autonomous.progress.tracksSeen===0)
+    assert.equal(score.isolated.tested,18)
+    assert.equal(score.isolated.passed,3)
+    assert.equal(report(rows.slice(0,1)).untested.length,18)
+    console.log(suite,'PASS: immediate workflow failure; all 18 probes scored independently, including two native tool calls. No API calls.')
   }finally{worker.end()}
 }
