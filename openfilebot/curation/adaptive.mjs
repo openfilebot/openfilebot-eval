@@ -14,7 +14,7 @@ const panels=Object.fromEntries(segments.map(f=>[f,[...basics[f],...ladderPlan(f
 const rounds=Array.from({length:7},(_,i)=>segments.map(f=>panels[f][i]))
 export const allCases=['intent',...rounds.flat(),...Object.values(extra).flat(),...segments,'workflow']
 export const cost=id=>id==='workflow'?18:ladder[id]?.turns??limits[id]??1
-export const policy={version:1,looks:[3,5,6,7],floor:0.86,alpha:0.05,probeLimit:1}
+export const policy={version:2,looks:[3,5,6,7],floor:0.86,alpha:0.05,probeLimit:1}
 export const outputLimit=24*384
 
 // Exact one-sided binomial upper limit. Bonferroni over four families x four
@@ -76,6 +76,15 @@ export function decide(rows,{mode='adaptive',remaining,outputRemaining=Infinity,
   // Prioritize the cheapest screening round first. Never jump over a missing
   // prerequisite within a family just because a later case would fit.
   if(!done.has('intent')&&fits('intent'))return pick('intent','screen')
+  // Preserve a full listener episode before optional diagnostics consume a small pilot.
+  // Never launch on a zero-evidence family; allow a clean opening round when
+  // the completion allowance cannot cover both the full screen and the episode.
+  const opening=rounds.slice(0,3).flat()
+  const missing=opening.filter(id=>!done.has(id))
+  const early=rounds[0].every(id=>done.get(id)?.pass)&&room===cost('workflow')
+  if(mode==='adaptive'&&!stopped.length&&!done.has('workflow')&&fits('workflow')&&
+    remaining<pending.reduce((n,id)=>n+cost(id),0)&&(!missing.length||early))
+    return pick('workflow','listener')
   for(const batch of rounds){
     const eligible=batch.filter((id,i)=>!done.has(id)&&!skipped.has(id)&&
       panels[segments[i]].slice(0,panels[segments[i]].indexOf(id)).every(k=>done.has(k)))

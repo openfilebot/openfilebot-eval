@@ -47,11 +47,11 @@ export function evidence(r){
   if(id==='routing')add('intent',{firstTool:r.pass})
   if(workflow){
     add('autonomy',{completed:r.pass})
-    if(saved)add('intent',keys(k,['seed','duration','instrumental','arc',...(r.split==='holdout'?['count']:[])]))
+    if(saved)add('intent',keys(k,['seed','duration','instrumental','arc',...(r.listenerVersion?['mix','discovery','variety']:[]),...(r.split==='holdout'?['count']:[])]))
   }
   if(multi&&trace.length){
     const stages=workflow?{
-      graph:ok.some(x=>x.result.links?.length>0),catalog:ok.some(x=>x.result.tracks?.length>0),
+      ...(r.listenerVersion?{}:{graph:ok.some(x=>x.result.links?.length>0)}),catalog:ok.some(x=>x.result.tracks?.length>0),
       source:ok.some(x=>x.result.results?.length>0),acquired:!!last('download_file'),
       assembled:!!saved,verified:read?.verified===true
     }:group==='discover'?keys(k,['graph','bridge','path','candidates','grounded']):
@@ -71,13 +71,13 @@ export function evidence(r){
 
   // Never reward novelty obtained by ignoring feasibility. No preference for
   // the reference playlist or for a particular branch of the artist graph.
-  if((workflow&&saved&&k.readback&&k.dependencies&&k.available&&k.instrumental&&k.duration&&k.arc&&k.seed&&k.count&&k.artistCap&&k.unique&&k.discovery)||
+  if((workflow&&r.listenerVersion&&r.pass)||(workflow&&saved&&k.readback&&k.dependencies&&k.available&&k.instrumental&&k.duration&&k.arc&&k.seed&&k.count&&k.artistCap&&k.unique&&k.discovery)||
      (r.pass&&['selection','curate','curate-2','curate-3','curate-4'].includes(id))){
     const ids=workflow?saved:supplied
     const tracks=ids.map(x=>c.tracks.find(t=>t.id===x))
     if(tracks.length&&tracks.every(Boolean))add('creativity',{
       deepCut:tracks.some(t=>t.deep),artistVariety:new Set(tracks.map(t=>t.artist)).size/tracks.length,
-      beyondNeighbors:tracks.some(t=>c.geo.some(([,to])=>to===t.artist))})
+      ...(r.listenerVersion?{}:{beyondNeighbors:tracks.some(t=>c.geo.some(([,to])=>to===t.artist))})})
   }
   if(['acquire','save'].includes(id))add('toolProficiency',{correctNativeAction:r.pass})
   else if(trace.length||['bad arguments','malformed tool'].includes(r.reason)){
@@ -86,7 +86,7 @@ export function evidence(r){
   }
   if(multi&&trace.length){
     const retained={}
-    if(saved&&read)retained.order=equal(saved,read.ids)&&equal(read.ids,supplied)
+    if(saved&&read)retained.order=equal(saved,read.ids)&&(!!r.listenerVersion||equal(read.ids,supplied))
     if(set&&supplied.length)retained.selection=equal(set.toSorted(),supplied.toSorted())
     if(workflow&&saved)Object.assign(retained,keys(k,['seed','duration','instrumental','arc']))
     if(group==='replace'&&last('download_file')&&r.reply?.acquired){
@@ -101,6 +101,7 @@ export function evidence(r){
     if(exposed)add('adaptability',{resolved:r.pass})
   }
   if(['verify','answer'].includes(id))add('grounding',{supported:r.pass})
+  if(r.listenerVersion)add('grounding',{verifiedAndGrounded:k.grounded===true})
   if(multi&&r.reply&&typeof r.reply==='object'&&Object.keys(r.reply).length){
     if(workflow)add('grounding',{verifiedAndGrounded:!!read?.verified&&k.grounded===true})
     else if(group==='deliver')add('grounding',{readback:!!read&&(k.reported??k.report)===true})

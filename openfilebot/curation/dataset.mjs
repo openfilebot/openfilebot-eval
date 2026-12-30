@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto'
 import {catalog} from './catalog.mjs'
 import {segments} from './segments.mjs'
+import {listenerCase} from './listener.mjs'
 
 export const revision='harold-corpus-1'
 export const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
@@ -22,7 +23,8 @@ const publicCases=new Map(['dev','validation','adversarial'].flatMap(split=>inve
 export function publicCase(key,stage){
   const spec=publicCases.get(key)
   if(!spec||spec.stage!==stage)throw Error('Invalid or reserved case key')
-  return fixture(spec)
+  const c=fixture(spec)
+  return spec.kind==='workflow'?listenerCase(c,spec.index):c
 }
 export function validationKey(stage){
   const matches=inventory('validation').filter(x=>x.stage===stage)

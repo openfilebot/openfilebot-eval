@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import './ladder.test.mjs'
+import './listener.test.mjs'
 import {catalog,grade,pass} from './catalog.mjs'
 import {Workflow,preferred,units} from './workflow.mjs'
 import {dimensions,evidence} from './dimensions.mjs'

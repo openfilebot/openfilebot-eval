@@ -10,7 +10,7 @@ import {dimensions} from './dimensions.mjs'
 import {allCases,cost,reserve,screen} from './adaptive.mjs'
 import assert from 'node:assert/strict'
 import {bridge,save,halt} from '../week.mjs'
-const files=['catalog.mjs','dataset.mjs','corpus.test.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','dimensions.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
+const files=['catalog.mjs','dataset.mjs','corpus.test.mjs','listener.mjs','listener.test.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','dimensions.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
 const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/adaptive.mjs','curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
 const container='haven-mausbot',tmp='/tmp/harold-'+suite
 const cmd=(...args)=>execFileSync('wslc.exe',args,{encoding:'utf8',timeout:60000}).trim()
@@ -30,7 +30,8 @@ function report(rows){
   const middle=rows.filter(r=>segments.includes(r.id))
   return {suite,model:rows[0].model,split:rows[0].split,dshTools:rows[0].dshTools,
     corpus:rows[0].caseKey?{revision,cases:rows.map(r=>r.caseKey)}:null,
-    autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace}:null,
+    autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace,
+      listenerVersion:workflow.listenerVersion,checks:workflow.checks,failedChecks:workflow.failedChecks}:null,
     comparisons:compareLevels(rows),ladders:ladderReport(rows),dimensions:dimensions(rows),
     intermediate:{tested:middle.length,passed:middle.filter(r=>r.pass).length,
       stages:Object.fromEntries(middle.map(r=>[r.id,{pass:r.pass,reason:r.reason,turns:r.turns,calls:r.trace.length,
@@ -141,6 +142,16 @@ if(import.meta.main){
     assert.equal(report(restored).autonomous,null)
     assert.equal(JSON.parse(checkpoints.at(-1)).skipped.length,25)
     console.log('PASS: WSLC adaptive all-empty candidate: 14 mock requests, 25 skipped cases, zero redispatches on resume')
+    const key=validationKey('workflow')
+    const active=await episode(worker,async body=>{
+      assert.equal(body.messages.length,2)
+      assert.equal(body.messages[1].content,'Save me something new for the ride home.')
+      assert(!/JSON|deep cut|four tracks|three links|tool calls|Gazelle/i.test(body.messages[0].content))
+      return {choices:[{finish_reason:'stop',message:{content:'Saved it.'}}]}
+    },{id:'workflow',caseKey:key,variant:'Harold',model:'offline-control',charge(){}})
+    assert.equal(active.listenerVersion,'listener-1')
+    assert(!active.pass&&!active.checks.readback)
+    console.log('PASS: active validation listener prompt, no false save credit')
     const c=catalog('dev')
     const tracks=c.ids.map(id=>c.tracks.find(t=>t.id===id))
     const actions=[
