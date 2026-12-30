@@ -4,14 +4,33 @@
 
 Initialize each new suite once with `node curation/run.mjs --setup`. This installs lockfile-pinned DSH tools 0.4.1-alpha.1 in the isolated WSLC suite directory using npm, with lifecycle scripts disabled. It does not install a global CLI, change the bot profile or contact a model. Repeat setup after the container is recreated. Ordinary controls use the installed package offline. The suite hash includes the lockfile, and the worker records the actual tools version. This checks schema validation, not the whole DSH agent loop. Older non-Harold runners keep their historical runtime pins.
 
-Run `node curation/run.mjs` for offline WSLC controls. The active device entrypoint defaults to adaptive Harold screening. It does not invoke the older neutral, other-persona or audio-rendering pilots. Each isolated check gets fresh context and trusted inputs, not the end-to-end model's earlier mistakes. The dev and holdout fixtures use separate catalogs but share task structure; they do not establish generalization to unseen workflow families.
+Run `node curation/run.mjs` for offline WSLC controls. The active device entrypoint defaults to adaptive Harold screening. It does not invoke the older neutral, other-persona or audio-rendering pilots. Each isolated check gets fresh context and trusted inputs, not the end-to-end model's earlier mistakes. The legacy dev and holdout regression fixtures use separate catalogs but share task structure; they do not establish generalization to unseen workflow families.
+
+## Harold corpus 1
+
+The synthetic corpus is separate from the legacy regression fixtures. It models music discovery, curation, acquisition and delivery. A saved playlist is one verified chaptered MP3. Ordinary tests score the tool state and final claims, not audio quality. No live tracker responses, listening histories or human taste judgments are included.
+
+| Partition | Atomic | Intermediate | Ladder | Single intent | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Development | 80 | 32 | 64 | 16 | 192 |
+| Validation | 40 | 16 | 32 | 8 | 96 |
+| Blind | 50 | 20 | 40 | 10 | 120 |
+| Adversarial | 30 | 12 | 24 | 6 | 72 |
+
+The pilot selects one deterministic validation key per stage (39 possible, not all 96). All modes share that mapping. Scorecards preserve keys; checkpoints must match model, suite, provider, stage, split and key. Do not treat this screen as a blind evaluation. The worker cannot resolve blind case keys.
+
+Run `node curation/run.mjs --setup --freeze` on the originating device to verify the pinned corpus. Subsequent checks can omit `--setup` for the same suite. Keep the ignored `results/harold-corpus-1/blind.seed` local and backed up privately. The audit reads it via stdin inside WSLC. The tracked SHA-256 commits to case keys, initial request bodies and generated catalogs including reference data. Missing original seed with a pin, changed commitment or changed local audit stops verification. Never rotate in place. For a new revision, bump the generator revision, freeze once and commit its new fingerprint only. Without the seed, ordinary controls use a public rehearsal, not the locked blind cases.
+
+The audit checks unique user payloads, disjoint catalog identities and partition-disjoint full catalog degree signatures. These signatures are not graph isomorphism tests, and the tasks share templates. It replays reference actions, omits final actions, rejects empty replies and accepts alternate valid mixes. The four set tasks use separately computed answers: two-hop discovery, instrumental deep cuts, confirmed availability and recording deduplication. F1 is twice the number of distinct correct IDs divided by predicted list length plus gold size. Duplicates and extraneous IDs cost precision.
+
+The locked 60 non-development set cases yield macro F1 of 0.106 for positions copied from the first development example per task, 0.167 for random selection, 0.297 for simple rank and 0.294 for returning everything (micro 0.291). Macro averages the four task means equally. Random uses 20 deterministic draws per case; random and rank know the correct set size. Rank uses degree, plays, seeders or newest year, respectively. These are shortcut checks, not model results. The blind subset contains only six examples per set task and ten full workflows. Report coverage and matched case comparisons, not a definitive model ranking.
 
 ## Adaptive screening
 
-Use `node curation/adaptive.test.mjs` for pure simulated scheduling tests without a provider. The WSLC controls also exercise the real episode loop with mock completions. Live execution remains device-only, development-only and pinned to Tencent. A selector follows the approved vault handle in the device entrypoint; never put a raw credential on the command line.
+Use `node curation/adaptive.test.mjs` for pure simulated scheduling tests without a provider. The WSLC controls also exercise the real episode loop with mock completions. Live execution remains device-only, validation-only and pinned to Tencent. A selector follows the approved vault handle in the device entrypoint; never put a raw credential on the command line.
 
 - `--adaptive` (default): one intent check, three atomic checks per category interleaved, then four ordered ladder levels per surviving category. Diagnostic probes and intermediate cases follow. The one-intent final requires every category to survive and finish. Intent is not a single-case veto. A dropped category cannot eliminate a specialist in another category.
-- `--exhaustive`: the same 39 development IDs without performance stops. Reuses completed cases, including after adaptive screening. This does not override budget controls or guarantee completion.
+- `--exhaustive`: the same 39 validation stage IDs without performance stops. Reuses completed cases, including after adaptive screening. This does not override budget controls or guarantee completion.
 - `--pilot`: the original fixed workflow plus 18 atomic checks. Use this for a small full-workflow calibration rather than assuming cheap screening will leave enough for the final. Fixed subsets are described below.
 
 For each category, test the first three atomic decisions, first five cases, first three ladder results alone after six cases, and all seven cases. A one-sided exact binomial upper bound below 0.86 triggers a stop. Per-look alpha is 0.05/16 for four categories and four planned looks. This corresponds to at most 0/3, 1/5, 0/3 ladder-only or 2/7 passes respectively. The policy is provisional: these correlated synthetic tasks are not independent random draws. The bound is a scheduling heuristic, not a calibrated probability that a model will fail the next task. Do not use it to claim a statistically established ranking.
@@ -41,7 +60,7 @@ Each segment starts a clean conversation with one goal and a trusted checkpoint,
 | replace | Requested track and alternatives. Observe a search miss, confirm a suitable replacement and acquire exactly once. Parallel searches are valid, speculative downloads are not. | 6 |
 | deliver | Approved order of acquired tracks. Assemble one MP3, verify the actual returned file and report matching order, duration and verification. | 4 |
 
-Offline controls exercise all three levels on both splits. Only development cases are eligible for API use. The device runner accepts a trailing `--segments` to select just the four intermediate cases (25 requests maximum). The fixed `--pilot` option selects the original workflow and 18 probes (36 maximum). Both modes share the same cumulative 36-request guard; the two worst cases cannot fit together. No automatic budget reset or expansion. A segment-only launch checks remaining capacity before dispatch.
+Offline controls exercise all three levels on both splits. Only generated validation cases are eligible for API use. The device runner accepts a trailing `--segments` to select just the four intermediate cases (25 requests maximum). The fixed `--pilot` option selects the original workflow and 18 probes (36 maximum). Both modes share the same cumulative 36-request guard; the two worst cases cannot fit together. No automatic budget reset or expansion. A segment-only launch checks remaining capacity before dispatch.
 
 The scorecard separates pass counts, failed checks, observed tool errors, turn counts, and untested cases. Its comparisons pair each segment with related atomic probes. A mismatch suggests where to investigate, not a causal diagnosis. Missing evidence is marked incomplete; no score is imputed. There is only one synthetic case per segment per split, so this is not a statistical complexity threshold.
 

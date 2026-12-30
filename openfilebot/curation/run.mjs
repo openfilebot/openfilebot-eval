@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process'
-import {createHash} from 'node:crypto'
+import {createHash,randomBytes} from 'node:crypto'
+import {revision,validationKey,inventory,publicCase} from './dataset.mjs'
 import {readFileSync,writeFileSync,mkdirSync,existsSync,unlinkSync} from 'node:fs'
 import {episode} from '../media/api.mjs'
 import {catalog} from './catalog.mjs'
@@ -9,7 +10,7 @@ import {dimensions} from './dimensions.mjs'
 import {allCases,cost,reserve,screen} from './adaptive.mjs'
 import assert from 'node:assert/strict'
 import {bridge,save,halt} from '../week.mjs'
-const files=['catalog.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','dimensions.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
+const files=['catalog.mjs','dataset.mjs','corpus.test.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','dimensions.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
 const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/adaptive.mjs','curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
 const container='haven-mausbot',tmp='/tmp/harold-'+suite
 const cmd=(...args)=>execFileSync('wslc.exe',args,{encoding:'utf8',timeout:60000}).trim()
@@ -28,6 +29,7 @@ function report(rows){
   const isolated=rows.filter(r=>r.id!=='workflow'&&stages.includes(r.id))
   const middle=rows.filter(r=>segments.includes(r.id))
   return {suite,model:rows[0].model,split:rows[0].split,dshTools:rows[0].dshTools,
+    corpus:rows[0].caseKey?{revision,cases:rows.map(r=>r.caseKey)}:null,
     autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace}:null,
     comparisons:compareLevels(rows),ladders:ladderReport(rows),dimensions:dimensions(rows),
     intermediate:{tested:middle.length,passed:middle.filter(r=>r.pass).length,
@@ -58,11 +60,12 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
     worker=bridge('worker.mjs',tmp)
     const rows=allCases.filter(id=>existsSync(out+'/'+id+'.json')).map(id=>{
       const r=JSON.parse(readFileSync(out+'/'+id+'.json'))
-      if(r.id!==id||r.suite!==suite||r.model!==model||r.split!=='dev'||r.provider!=='openrouter'||r.variant!=='Harold')throw Error('Checkpoint identity mismatch')
+      if(r.id!==id||r.suite!==suite||r.model!==model||r.split!=='validation'||r.caseKey!==validationKey(id)||r.provider!=='openrouter'||r.variant!=='Harold')throw Error('Checkpoint identity mismatch')
       return r
     })
     const execute=async(id,maxTurns)=>{
-      const r=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns})
+      const r=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns,caseKey:validationKey(id)})
+      if(r.split!=='validation'||r.caseKey!==validationKey(id))throw Error('Worker case mismatch')
       if(r.reason==='timeout')throw Error('Timed out; unscored')
       return {...r,suite,provider:'openrouter'}
     }
@@ -94,6 +97,24 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
 if(import.meta.main){
   await import('./adaptive.test.mjs')
   prepare(process.argv.includes('--integration'),process.argv.includes('--setup'))
+  const checkCorpus=seed=>JSON.parse(execFileSync('wslc.exe',['exec','-i','-w',tmp,container,'node','corpus.test.mjs'],{input:seed,encoding:'utf8',timeout:90000}))
+  const audit=checkCorpus('0'.repeat(64))
+  console.log('Public rehearsal, not blind data:',audit.checks,audit.baselines.combined)
+  if(process.argv.includes('--freeze')){
+    const dir='results/'+revision
+    mkdirSync(dir,{recursive:true})
+    const seedFile=dir+'/blind.seed',summary=dir+'/audit.json'
+    const pin='curation/'+revision+'.sha256'
+    if(!existsSync(seedFile)){
+      if(existsSync(summary)||existsSync(pin))throw Error('Restore original blind seed; refusing regeneration')
+      writeFileSync(seedFile,randomBytes(32).toString('hex'),{flag:'wx',mode:0o600})
+    }
+    const locked=checkCorpus(readFileSync(seedFile,'utf8'))
+    if(existsSync(pin))assert.equal(locked.commitment,readFileSync(pin,'utf8').trim(),'Corpus fingerprint mismatch')
+    if(existsSync(summary))assert.deepEqual(locked,JSON.parse(readFileSync(summary)),'Frozen dataset changed')
+    else writeFileSync(summary,JSON.stringify(locked,null,2)+'\n',{flag:'wx'})
+    console.log('Locked corpus:',JSON.stringify(locked))
+  }
   const worker=bridge('worker.mjs',tmp)
   try{
     const scratch={limit:36,used:0},completed=[],checkpoints=[]
@@ -102,7 +123,7 @@ if(import.meta.main){
       execute:(id,maxTurns)=>episode(worker,async()=>{
         actualRequests++
         return {choices:[{finish_reason:'stop',message:{content:'{}'}}],usage:{completion_tokens:2}}
-      },{model:'offline-control',id,maxTurns,variant:'Harold',charge:()=>reserve(scratch,true,()=>{})}),
+      },{model:'offline-control',id,caseKey:validationKey(id),maxTurns,variant:'Harold',charge:()=>reserve(scratch,true,()=>{})}),
       saveCase:r=>completed.push(JSON.stringify(r)),checkpoint:s=>checkpoints.push(JSON.stringify(s))})
     const stopped=await simulate([])
     assert.equal(stopped.status,'eliminated')
@@ -110,6 +131,9 @@ if(import.meta.main){
     assert.equal(scratch.used,14)
     assert.equal(scratch.outputUsed,28)
     const restored=completed.map(s=>JSON.parse(s))
+    assert(restored.every(r=>r.split==='validation'&&r.caseKey===validationKey(r.id)))
+    assert.throws(()=>publicCase(inventory('blind')[0].key,'traversal'))
+    for(const id of allCases)assert.equal(publicCase(validationKey(id),id).split,'validation')
     const resumed=await simulate([...restored])
     assert.deepEqual(stopped,resumed)
     assert.equal(actualRequests,14)

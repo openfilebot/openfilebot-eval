@@ -1,4 +1,5 @@
 import {catalog} from './catalog.mjs'
+import {publicCase} from './dataset.mjs'
 import {ladder} from './ladder.mjs'
 import {segments} from './segments.mjs'
 import {isDeepStrictEqual as equal} from 'node:util'
@@ -30,7 +31,7 @@ const decisions=['selection','sequence','source','chapters','delivery','bridge',
 
 export function evidence(r){
   const id=r.id,group=category(id),trace=r.trace??[],ok=trace.filter(t=>!t.result.error)
-  const c=catalog(r.split),d=r.diagnostics??{},k=r.checks??{},out={}
+  const c=r.caseKey?publicCase(r.caseKey,id):catalog(r.split),d=r.diagnostics??{},k=r.checks??{},out={}
   const last=name=>ok.findLast(t=>t.name===name)
   const add=(axis,signals)=>{
     const values=Object.values(signals).map(Number)

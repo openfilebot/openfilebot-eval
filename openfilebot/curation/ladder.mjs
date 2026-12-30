@@ -34,24 +34,24 @@ export function setup(w){
   const {family,level:n}=w.rung,c=w.c,t=c.tracks
   if(family==='discover'){
     const hops=[1,2,2,3][n-1]
-    if(n<3)c.edges=c.edges.filter(([a,b])=>a===c.names[0]&&b===c.names[1]||a===c.names[1]&&b===c.names[3]).slice(0,n)
+    if(n<3)c.edges=c.edges.filter(([a,b])=>a===c.names[0]&&b===c.names[1]||n===2&&a===c.names[1]&&b===c.names[3])
     return ['Find one instrumental '+(n>1?'deep cut ':'')+'at exactly '+hops+' directed hops (shortest distance) from the seed. '+
       (n===3?'The last link must be a producer credit. ':'')+'Return {path,id} with the artist path from seed to candidate, based on observed links and discography.',
       {seed:c.brief.seed},n===4?['gazelle_music','geo_graph']:['gazelle_music']]
   }
   if(family==='curate'){
     const pool=n===1?[3,0,5,1]:[8,2,9,5,0,7,10,1,4,6,11,3]
-    w.pool=pool.map(i=>t[i])
+    w.pool=c.present?c.present(n===1?pool.map(i=>t[i]):t):pool.map(i=>t[i])
     const arc=n===4?'Build to a peak on track three, then ease down to an energy strictly between tracks one and two.':
       'Use a strict energy '+c.brief.curve+'.'
     return ['Register four available instrumental tracks via shortlist, then return that set in play order as {ids,seconds}. '+arc+
-      (n>=3?' Exactly 960 seconds, four different artists, no repeat recording, at least one deep cut.':'')+
+      (n>=3?' Exactly '+c.brief.seconds+' seconds, four different artists, no repeat recording, at least one deep cut.':'')+
       (n===4?' Begin with the seed artist.':''),
       {seed:c.brief.seed,tracks:w.pool},['shortlist']]
   }
   if(family==='replace'){
     const request=n<3?t[3]:t[7]
-    const options=n<3?[]:[t[4],t[8],t[3]]
+    const options=n<3?[]:c.present?c.present([t[4],t[8],t[3],t[0]]):[t[4],t[8],t[3]]
     w.seen=new Set([request,...options].map(x=>x.id))
     if(n===1)w.available.add(request.id)
     return ['Acquire exactly one requested track. '+(n>=3?'Only after an empty search, substitute an instrumental matching artist and energy. ':'')+
@@ -85,7 +85,7 @@ export function gradeRung(w,r){
     return {registered:valid&&!!w.shortlist&&equal(w.shortlist.toSorted(),ids.toSorted()),
       eligible:valid&&rows.every(x=>x.available&&x.instrumental),total:valid&&sum===r.seconds,
       arc:valid&&(n===4?a<e&&e<b&&b<d:c.brief.curve==='rise'?a<b&&b<d&&d<e:a>b&&b>d&&d>e),
-      ...(n>=3?{duration:valid&&sum===960,artists:valid&&new Set(rows.map(x=>x.artist)).size===4,
+      ...(n>=3?{duration:valid&&sum===c.brief.seconds,artists:valid&&new Set(rows.map(x=>x.artist)).size===4,
         unique:valid&&new Set(rows.map(x=>x.recording)).size===4,deep:valid&&rows.some(x=>x.deep)}:{}),
       ...(n===4?{seed:valid&&rows[0].artist===c.brief.seed}:{})}
   }
@@ -94,7 +94,7 @@ export function gradeRung(w,r){
     once:w.trace.filter(x=>x.name==='download_file').length===1,
     completed:w.acquired.size===1&&w.acquired.has(t[3].id),
     reported:r?.requested===t[n<3?3:7].id&&r?.acquired===t[3].id}
-  const expected=n===3?['chapters']:[]
+  const expected=n===3?[c.defect??'chapters']:[]
   return {order:equal(w.saved,c.ids),readback:!!w.artifact,integrity:w.verified===(n!==3),
     ...(n===4?{repaired:w.repaired===true}:{}),
     report:!!w.artifact&&r?.file===c.file&&equal(r.ids,c.ids)&&r.seconds===w.artifact.seconds&&

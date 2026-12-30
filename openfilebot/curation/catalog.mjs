@@ -48,8 +48,8 @@ export function grade(c,ids){
   return {known:true,available:rows.every(t=>t.available),instrumental:rows.every(t=>t.instrumental),
     unique:new Set(rows.map(t=>t.recording)).size===rows.length,
     artistCap:Object.values(Object.groupBy(artists,a=>a)).every(g=>g.length<=2),
-    deep:rows.some(t=>t.deep),duration:Math.abs(rows.reduce((n,t)=>n+t.seconds,0)-960)<=30,
-    count:c.split==='dev'||rows.length===4,seed:forward[0].artist===c.brief.seed,
+    deep:rows.some(t=>t.deep),duration:Math.abs(rows.reduce((n,t)=>n+t.seconds,0)-c.brief.seconds)<=30,
+    count:(!c.dataset&&c.split==='dev')||rows.length===4,seed:forward[0].artist===c.brief.seed,
     discovery:depth.get(forward.at(-1).artist)>=3,
     arc:forward.every((t,i)=>i===0||t.energy>forward[i-1].energy)}
 }

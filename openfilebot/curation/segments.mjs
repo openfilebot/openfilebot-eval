@@ -33,10 +33,10 @@ export function start(w){
       return ['Find a three-link discovery via Gazelle and Geo. Return {path,ids} in play direction with one instrumental candidate from each artist in the same order, including a deep cut. Stop before availability checks.',
         {seed:c.brief.seed,direction:c.brief.curve==='rise'?'seed first':'seed last'},['gazelle_music','geo_graph']]
     case 'curate':
-      return ['Select four available instrumentals totaling 16 minutes within 30 seconds. Include a deep cut, no repeated recording. Use the seed and three-hop discovery as endpoints. Register an unordered shortlist, then return {ids,seconds} for that set in strict energy order.',
-        {brief:c.brief,links:[...c.edges,...c.geo],tracks:[8,2,9,5,0,7,10,1,4,6,11,3].map(i=>t[i])},['shortlist']]
+      return ['Select four available instrumentals totaling '+c.brief.seconds+' seconds within 30 seconds. Include a deep cut, no repeated recording. Use the seed and three-hop discovery as endpoints. Register an unordered shortlist, then return {ids,seconds} for that set in strict energy order.',
+        {brief:c.brief,links:[...c.edges,...c.geo],tracks:c.present?c.present(t):[8,2,9,5,0,7,10,1,4,6,11,3].map(i=>t[i])},['shortlist']]
     case 'replace':{
-      const options=[t[8],t[3],t[4]]
+      const options=c.present?c.present([t[8],t[3],t[4],t[0]]):[t[8],t[3],t[4]]
       w.seen=new Set([t[7],...options].map(x=>x.id))
       return ['Acquire the requested track if available. Only if it has no results, acquire one instrumental alternative with the same artist and energy. Return {requested,acquired} as IDs after completion.',
         {requested:publicRow(t[7]),options:options.map(publicRow)},['prowlarr_search','download_file']]

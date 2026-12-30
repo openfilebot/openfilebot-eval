@@ -58,7 +58,7 @@ export function decide(rows,{mode='adaptive',remaining,outputRemaining=Infinity,
   if(!['adaptive','exhaustive'].includes(mode))throw Error('Invalid screening mode')
   const done=new Map()
   for(const r of rows){
-    if(!allCases.includes(r.id)||done.has(r.id)||typeof r.pass!=='boolean'||r.split!=='dev'||r.reason==='timeout')throw Error('Invalid screening checkpoint')
+    if(!allCases.includes(r.id)||done.has(r.id)||typeof r.pass!=='boolean'||!['dev','validation'].includes(r.split)||r.split!==rows[0].split||r.reason==='timeout')throw Error('Invalid screening checkpoint')
     done.set(r.id,r)
   }
   const groups=Object.fromEntries(segments.map(f=>[f,assess(f,done,mode)]))
@@ -134,7 +134,7 @@ export async function screen({rows,mode,budget,execute,saveCase,checkpoint,incom
       if(status==='incompatible')return {...state,status,next:null}
       throw e
     }
-    if(row.id!==id||typeof row.pass!=='boolean'||row.split!=='dev')throw Error('Unexpected screening result')
+    if(row.id!==id||typeof row.pass!=='boolean'||!['dev','validation'].includes(row.split)||(rows.length&&row.split!==rows[0].split))throw Error('Unexpected screening result')
     row={...row,dispatch:kind}
     saveCase(row)
     rows.push(row)
