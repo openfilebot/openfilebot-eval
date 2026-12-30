@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {Workflow} from './workflow.mjs'
 import {catalog} from './catalog.mjs'
 import {ladder,ladderPlan,ladderReport} from './ladder.mjs'
+import {evidence} from './dimensions.mjs'
 
 function play(split,id,steps,answer){
   const w=new Workflow(split,id)
@@ -55,6 +56,12 @@ for(const split of ['dev','holdout']){
     }
     const result=play(split,id,steps,reply)
     assert(result.pass,id+JSON.stringify(result.failedChecks))
+    if(['replace-3','replace-4','deliver-3','deliver-4'].includes(id)){
+      assert.equal(evidence(result).adaptability.score,1)
+      const stopped=play(split,id,steps.slice(0,family==='replace'?1:2),{})
+      assert.equal(evidence(stopped).adaptability.score,0)
+      assert(!evidence(play(split,id,[],{})).adaptability)
+    }
     rows.push(result)
     assert(!play(split,id,steps,bad).pass,id);rejected++
     for(let i=0;i<steps.length;i++){

@@ -44,6 +44,25 @@ The optional device selector accepts one of `--ladder=discover`, `--ladder=curat
 
 Read scorecard.ladders by category. The contiguous count stops at the first missing or failed rung. First observed failure and subsequent successes are reported separately. A missing level is not negative evidence. Levels are designed challenges, not empirically calibrated ranks. One task per rung per split cannot establish a reliable model ceiling or musical taste. In particular the curation arc measures explicit brief compliance, not listening quality.
 
+## Cross-cutting scorecard
+
+Read `scorecard.json → dimensions` alongside case success and untested IDs. Each dimension reports its observed case count, breakdown by discover, curate, replace, deliver and wholeTask, plus the contributing case IDs and signals. No extra model or judge is called. A scored case is the unweighted mean of its listed signals (booleans as 0 or 1, fractions as given). The dimension mean weights measured cases equally, not calls or categories. A missing observation contributes nothing to either numerator or denominator. Empty means are null. Compare the same suite, case IDs and conditions, not just headline means. Never pool different models or splits in one scorecard.
+
+| Dimension | Evidence and limitations |
+| --- | --- |
+| Intent | Extracted brief fields, named request routing and explicit constraints when a mix was assembled. |
+| Planning | Required milestones and dependency discipline on attempted workflows. A valid alternative order is not penalized. This measures execution, not private reasoning. |
+| Reasoning | Set F1 and individual constraint, sequence, relationship or decision checks. |
+| Creativity | Feasible discretionary selections only: presence of a deep cut, distinct artists divided by track count, presence of a Geo endpoint. Some briefs require these signals, so this proxy may saturate. It cannot judge whether a listener likes a mix. |
+| Tool proficiency | Accepted calls divided by attempts, including malformed calls, or exact native action correctness on acquisition and save probes. Acceptance is not task success. |
+| Context | Earlier selections, order, observed relationships, acquired IDs or original constraints preserved across actions. A proxy, not a controlled context-window measurement. |
+| Adaptability | Resolution of an explicit recovery probe or observed miss or defective readback. A never-reached exception is unscored, not recovered. |
+| Grounding | Claimed IDs, path, duration, file or status compared with supplied facts and actual observations. |
+| Autonomy | Only strict completion of the single unassisted request. No credit from other tasks. |
+| Efficiency | Successful case IDs only: model turns, tool calls, wall time in milliseconds and total tokens if every turn reported usage. No invented token counts or blended score. Compare common successful cases, with success coverage alongside. |
+
+All axes are diagnostic, not independent. An error can affect several axes. Missing evidence and small samples can make a mean look deceptively high. The primary outcome remains autonomous completion. Offline assertions evaluate the grader, not Tencent.
+
 ## Archived broader evaluation
 
 Device only. No Cloud relay. Run `node media/device.mjs --check` to check for the bundled Windows credential helper without using the network. If absent, keep testing offline. Only a current approved vault handle for OpenRouter may be supplied to the device runner; never pass a raw key. The pilot pins tencent/hy4.1-flash and a cumulative limit of 36 requests.

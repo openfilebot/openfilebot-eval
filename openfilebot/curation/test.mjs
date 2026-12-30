@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import './ladder.test.mjs'
 import {catalog,grade,pass} from './catalog.mjs'
 import {Workflow,preferred,units} from './workflow.mjs'
+import {dimensions,evidence} from './dimensions.mjs'
 let seq=0
 function batch(w,steps){
   return w.step({finish_reason:'tool_calls',message:{tool_calls:steps.map(([name,args])=>({
@@ -23,6 +24,20 @@ for(const split of ['dev','holdout']){
   const c=catalog(split)
   const steps=preferred(c)
   const good=replay(c,steps,c.reply)
+  const rated=evidence(good)
+  for(const key of ['intent','planning','reasoning','creativity','toolProficiency','context','grounding','autonomy'])assert.equal(rated[key].score,1,key)
+  const fabricated=evidence(replay(c,[],c.reply))
+  assert.equal(fabricated.grounding.score,0)
+  assert.equal(fabricated.autonomy.score,0)
+  assert(!fabricated.context&&!fabricated.creativity&&!fabricated.adaptability)
+  const premature=evidence(replay(c,steps,c.reply,true))
+  assert(premature.toolProficiency.score<1&&!premature.planning.signals.dependencies)
+  const resources=evidence({...good,turns:18,usage:Array.from({length:18},()=>({total_tokens:15}))})
+  assert.equal(resources.efficiency.tokens,270)
+  assert.equal(evidence({...good,turns:2,usage:[{total_tokens:11}]}).efficiency.tokens,null)
+  assert.equal(dimensions([]).intent.mean,null)
+  assert.throws(()=>dimensions([good,good]),/Duplicate/)
+  assert.throws(()=>dimensions([good,{...good,split:'different'}]),/Cannot mix split/)
   function segment(stage,batches,reply,expected,reason='final'){
     const w=new Workflow(split,stage)
     try{
@@ -47,6 +62,9 @@ for(const split of ['dev','holdout']){
   segment('curate',[],selected,false)
   segment('curate',registered,{ids:c.ids,seconds:960},false)
   const wrong=segment('curate',registered,{...selected,ids:c.alt.toReversed()},false)
+  assert.equal(evidence(wrong).context.score,1)
+  assert(evidence(wrong).reasoning.score<1)
+  assert(!evidence(wrong).creativity)
   assert(wrong.checks.feasible&&!wrong.checks.sequence)
   const query=i=>['prowlarr_search',{type:'music',query:c.tracks[i].release}]
   const get=i=>['download_file',{ref:'src_'+c.tracks[i].id}]
@@ -64,6 +82,7 @@ for(const split of ['dev','holdout']){
   segment('deliver',[steps.slice(-2)],delivered,false)
   segment('deliver',[[['assemble_mp3',{ids:c.ids.toReversed()}]],finish[1]],{...delivered,ids:c.ids.toReversed()},false)
   const partial=segment('deliver',finish.slice(0,1),null,false,'turn budget')
+  assert(!evidence(partial).grounding&&!evidence(partial).efficiency)
   assert(partial.checks.assembled&&!partial.checks.verified)
   console.log(split,'PASS: four segments, independent checkpoints, alternate sets, batch rules, skipped steps and partial failures')
   assert(good.pass&&good.exactTrace,JSON.stringify(good.checks))
@@ -86,6 +105,8 @@ for(const split of ['dev','holdout']){
   const result=replay(c,alt,{...c.reply,ids:c.alt,path,answer:'Saved '+tracks.map(t=>t.title).join(', ')})
   segment('discover',[[alt[0]],[alt[1]],alt.slice(2,6)],{path,ids:c.alt},true)
   assert(result.pass&&!result.exactTrace,JSON.stringify(result))
+  assert.equal(evidence(result).planning.score,1)
+  assert.equal(evidence(result).creativity.score,rated.creativity.score)
   const damaged=new Workflow(split)
   try{
     for(const s of steps.slice(0,-1))batch(damaged,[s])

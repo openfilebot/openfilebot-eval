@@ -5,9 +5,10 @@ import {episode} from '../media/api.mjs'
 import {catalog} from './catalog.mjs'
 import {segments,limits,compareLevels} from './segments.mjs'
 import {ladder,ladderPlan,ladderReport} from './ladder.mjs'
+import {dimensions} from './dimensions.mjs'
 import assert from 'node:assert/strict'
 import {bridge,save,halt} from '../week.mjs'
-const files=['catalog.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
+const files=['catalog.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','dimensions.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
 const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
 const container='haven-mausbot',tmp='/tmp/harold-'+suite
 const cmd=(...args)=>execFileSync('wslc.exe',args,{encoding:'utf8',timeout:60000}).trim()
@@ -27,7 +28,7 @@ function report(rows){
   const middle=rows.filter(r=>segments.includes(r.id))
   return {suite,model:rows[0].model,split:rows[0].split,dshTools:rows[0].dshTools,
     autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace}:null,
-    comparisons:compareLevels(rows),ladders:ladderReport(rows),
+    comparisons:compareLevels(rows),ladders:ladderReport(rows),dimensions:dimensions(rows),
     intermediate:{tested:middle.length,passed:middle.filter(r=>r.pass).length,
       stages:Object.fromEntries(middle.map(r=>[r.id,{pass:r.pass,reason:r.reason,turns:r.turns,calls:r.trace.length,
         checks:r.checks,failedChecks:r.failedChecks,firstToolError:r.firstToolError}]))},
@@ -93,6 +94,11 @@ if(import.meta.main){
       return {choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'call_'+requests,type:'function',function:{name,arguments:JSON.stringify(args)}}]}}]}
     },{id:'workflow',variant:'Harold',model:'offline-control',charge(){requests++},maxTurns:18})
     assert(replay.pass&&replay.exactTrace&&replay.artifact.simulated)
+    const success=report([replay]).dimensions
+    assert.equal(success.autonomy.mean,1)
+    assert.equal(success.adaptability.mean,null)
+    assert.equal(success.efficiency.cases.workflow.calls,17)
+    assert.equal(success.efficiency.cases.workflow.tokens,null)
     assert(requests+stages.length-1<=36)
     console.log('PASS: one-intent serial replay;',requests,'workflow requests +',stages.length-1,'unit requests')
     const rows=[]
@@ -158,6 +164,19 @@ if(import.meta.main){
     assert.equal(matrix.untested.length,0)
     assert.equal(matrix.isolated.tested,18)
     assert.equal(matrix.intermediate.tested,4)
+    const axes=matrix.dimensions
+    assert.equal(Object.keys(axes).length,10)
+    assert(Object.values(axes).every(axis=>axis.n>0))
+    assert.equal(axes.autonomy.n,1)
+    assert.equal(axes.autonomy.mean,0)
+    assert.equal(axes.efficiency.n,7)
+    assert(!axes.efficiency.cases.workflow)
+    assert.equal(axes.adaptability.cases.replace.score,1)
+    assert.equal(axes.grounding.byCategory.deliver.n,3)
+    assert.equal(axes.grounding.cases.deliver.score,1)
+    assert.equal(axes.context.cases.deliver.score,1)
+    assert.equal(axes.creativity.byCategory.curate.n,1)
+    console.log('PASS: ten evidence dimensions; no autonomy credit from assisted cases or efficiency credit from failures')
     assert(Object.values(matrix.ladders).every(x=>x.tested===4&&x.passed===0))
     console.log('PASS: WSLC worker isolated all 16 ladder cases and rejected empty answers')
     console.log('PASS: four independent intermediate workflows after immediate autonomous failure')
