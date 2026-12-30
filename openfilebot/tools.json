@@ -1,0 +1,235 @@
+{
+  "revision": "7d68a43bb620705374326b959b7a2b39034bf8a1",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "wallet_info",
+        "description": "Get the agent EVM wallet address, funding networks, and treasury/balance status. Takes no arguments. Returns the 0x address, chain family, configured funding chains/tokens, durable treasury state/runway, and (when liveBalances is enabled) a fast single-chain live RPC probe. Next: share the address to receive native gas or tokens, then call get_balances with {\"live\":true,\"sync\":true} after funding so on-chain balances sync into the treasury ledger (or synapse_payment_status for Filecoin Warm Storage).",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_balances",
+        "description": "Check the agent wallet and treasury balances across configured chains. Pass no arguments for a fast cached treasury ledger read; pass live:true for authoritative on-chain RPC balances (plus Filecoin Pay contract deposit/runway when Synapse is mounted); pass live:true with sync:true (or legacy refresh:true) to persist live balances to ctx.treasury and recompute survival state/runway. Optional chain narrows output to one chain. Returns human-readable token balances, USD estimates, and treasury status. Next: call with {\"live\":true,\"sync\":true} after receiving funds or hitting treasury policy denials; if empty, call wallet_info for the funding address.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "chain": {
+              "type": "string",
+              "description": "Optional chain id filter (e.g. \"ethereum\", \"filecoin\", \"filecoin-calibration\"). Omit to query all configured chains."
+            },
+            "live": {
+              "type": "boolean",
+              "description": "When true, query public RPCs live (authoritative balances + Filecoin Pay contract probe) instead of the cached treasury ledger. Default false."
+            },
+            "sync": {
+              "type": "boolean",
+              "description": "When true alongside live:true, persist live balances to ctx.treasury so survival state and runway recompute durably. Default true when refresh:true, false otherwise."
+            },
+            "refresh": {
+              "type": "boolean",
+              "description": "Legacy alias for live:true + sync:true. Prefer passing live and sync explicitly."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "arkiv_query",
+        "description": "Query Haven Arkiv entities by attributes (all filters ANDed; read-only, no gas). Pass optional where filters and limit: numeric attributes (gate_type, gate_chain, gate_epoch, mime, dur_s, drip_idx, mcap_usd) must be numbers; hex values (gate_token, sha256_ct, series_ref) normalize automatically; system fields use \"$key\", \"$owner\", \"$creator\", \"$expiresAt\". Returns lossless JSON records with key, owner, attributes, expiresAt, and payload pointer (payloadSha256 + payloadBytes). Next: check for duplicates before arkiv_create_entity, rewrite a hit via arkiv_update_entity, or inspect gate terms via aol_gate_info.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "where": {
+              "type": "object",
+              "description": "Attribute filter (all keys ANDed), e.g. { grp: \"haven.video.full\", gate_type: 3 }, { sha256_ct: \"<64 hex>\" }, or { \"$key\": \"0x…\" }.",
+              "additionalProperties": true
+            },
+            "limit": {
+              "type": "number",
+              "description": "Optional positive integer max results."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "aol_gate_info",
+        "description": "Inspect Haven-AOL gate metadata (v1/v3/v4) offline with zero network calls. Pass gateMetadataPath (preferred for .gate.json sidecars — byte-exact, avoids case drift) or gateMetadataJson. Returns version, cid, chain, tokenAddress, threshold, epoch (v3/v4), and marketCapTarget/oracleAddress/bondPinned (v4). Next: for v4 gates verify live unlock with aol_market_cap (refuse if bondPinned is false), then unlock with aol_decrypt.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "gateMetadataJson": {
+              "type": "string",
+              "description": "Inline gate metadata JSON string. Pass exactly one of gateMetadataJson or gateMetadataPath."
+            },
+            "gateMetadataPath": {
+              "type": "string",
+              "description": "Path to a .gate.json sidecar file (preferred — byte-exact, preserves tokenAddress casing). Pass exactly one of gateMetadataJson or gateMetadataPath."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "aol_epoch",
+        "description": "Read the current Haven-AOL 30-day epoch and next rollover timestamp offline (advisory — the canister enforces epochs authoritatively). Takes no arguments; returns { epoch, epochLengthSeconds, nextRolloverUnix }. Next: use this epoch when sealing v3/v4 releases with aol_seal or interpreting a gate from aol_gate_info.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "aol_market_cap",
+        "description": "Check live v4 market cap in whole reserve units (whole ETH for native-reserve Bond tokens; 300s canister cache) before attempting a v4 decrypt. Pass chain, tokenAddress (0x…), and oracleAddress (must be that chain's Bond contract — fails closed client-side otherwise). Returns { capReserveUnits, bondPinned }. Next: compare capReserveUnits against gate.marketCapTarget from aol_gate_info; when reached, call aol_decrypt.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "chain": {
+              "type": "string",
+              "description": "SDK chain name: EthMainnet, BaseMainnet, ArbitrumOne, OptimismMainnet, or EthSepolia."
+            },
+            "tokenAddress": {
+              "type": "string",
+              "description": "Gate token contract address (0x + 40 hex)."
+            },
+            "oracleAddress": {
+              "type": "string",
+              "description": "Chain Bond contract address (0x… from aol_gate_info; non-Bond addresses are rejected)."
+            }
+          },
+          "required": [
+            "chain",
+            "tokenAddress",
+            "oracleAddress"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "synapse_pin_status",
+        "description": "Check liveness of a Filecoin Warm Storage pin. Pass the durable pin id (pin_…) from synapse_pin to check a tracked pin (replays terminal results even after a restart), or pass a cid for a live one-shot check — returns pin state, redundancy, and CommP pieceCid when mapped. Do not poll in a loop while pending (the host wakes this session on verification); call synapse_list_pins if you lost the id, or synapse_pin to re-pin if not pinned.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "cid": {
+              "type": "string",
+              "description": "Root content identifier to check live. Exactly one of cid or id."
+            },
+            "id": {
+              "type": "string",
+              "description": "Durable pin handle id (pin_…) returned by synapse_pin. Exactly one of cid or id."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "synapse_list_pins",
+        "description": "List this session's in-flight Synapse pins (storing or pending_verification), refreshed live. Pass no arguments; returns each pending pin's id, title, state, age, and cid/pieceCid when committed (completed or failed pins drop off). Call this when a pin id was lost (e.g. after context compaction) instead of re-uploading, then pick by title and pass id to synapse_pin_status only when an on-demand check is needed.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "synapse_payment_status",
+        "description": "Inspect Filecoin storage payment state without spending gas. Pass no arguments for an account snapshot, or pass at most one of path or fileSizeBytes (plus optional targetRunwayDays) for a free dry-run upload estimate; returns wallet FIL/tFIL gas, liquid wallet USDFC, Filecoin Pay contract USDFC (deposited, available, locked), Warm Storage approval, and storage runway. Pins auto-fund approval/deposit shortfalls from wallet USDFC when autoFund is enabled (default); call synapse_fund to pre-fund explicitly or top up the wallet if blocked.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Optional local file path to estimate upload deposit requirements for. At most one of path or fileSizeBytes."
+            },
+            "fileSizeBytes": {
+              "type": "number",
+              "description": "Optional non-negative byte size to estimate upload deposit requirements for. At most one of path or fileSizeBytes."
+            },
+            "targetRunwayDays": {
+              "type": "number",
+              "description": "Optional non-negative net runway days to include in the upload estimate (default configured autoFundRunwayDays)."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "synapse_fund",
+        "description": "Declaratively approve the Filecoin Warm Storage operator and deposit USDFC from the agent wallet into the Filecoin Pay contract (deposit-only, never withdraws; idempotent no-op when already met on-chain). Pass no targets (or setup:true alone) for automatic first-time setup; OR pass targetDepositUsdfc alone for a minimum deposit floor; OR pass targetRunwayDays and/or at most one of path or fileSizeBytes to fund an upcoming upload (with optional maxDepositUsdfc ceiling). Returns adjusted flag, depositedUsdfc, tx hash(es), and post-commit Filecoin Pay status; next call synapse_pin to store and pin.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "setup": {
+              "type": "boolean",
+              "description": "Run auto-setup from live pricing (initial dataset lockups + 1 USDFC runway). Cannot be combined with targetDepositUsdfc or targetRunwayDays."
+            },
+            "targetDepositUsdfc": {
+              "type": "string",
+              "description": "Minimum gross deposited USDFC balance in Filecoin Pay (decimal string, e.g. \"5\" or \"2.62\"). Mutually exclusive with targetRunwayDays and setup:true."
+            },
+            "targetRunwayDays": {
+              "type": "number",
+              "description": "Minimum net storage runway in days (non-negative, e.g. 30). Mutually exclusive with targetDepositUsdfc and setup:true; may combine with path or fileSizeBytes."
+            },
+            "path": {
+              "type": "string",
+              "description": "Optional local file path to size the funding plan for. At most one of path or fileSizeBytes."
+            },
+            "fileSizeBytes": {
+              "type": "number",
+              "description": "Optional non-negative upcoming file size in bytes. At most one of path or fileSizeBytes."
+            },
+            "maxDepositUsdfc": {
+              "type": "string",
+              "description": "Optional maximum USDFC ceiling this call may deposit (decimal string, e.g. \"10\")."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}
