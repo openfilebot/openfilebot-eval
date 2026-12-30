@@ -67,7 +67,7 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
     if(budget.limit!==36||!Number.isSafeInteger(budget.used)||budget.used<0||budget.used>36)throw Error('Invalid request ledger')
     const charge=()=>{
       if(halt())throw Error('Campaign stopped')
-      return reserve(budget,mode==='adaptive',b=>save(ledger,b))
+      return reserve(budget,b=>save(ledger,b))
     }
     worker=bridge('worker.mjs',tmp)
     const rows=allCases.filter(id=>existsSync(out+'/'+id+'.json')).map(id=>{
@@ -140,14 +140,14 @@ if(import.meta.main){
     const simulate=rows=>screen({mode:'adaptive',rows,budget:scratch,
       execute:(id,maxTurns)=>episode(worker,async()=>{
         actualRequests++
-        return {choices:[{finish_reason:'stop',message:{content:'{}'}}],usage:{completion_tokens:2}}
-      },{model:'offline-control',id,caseKey:validationKey(id),maxTurns,variant:'Harold',charge:()=>reserve(scratch,true,()=>{})}),
+        return {choices:[{finish_reason:'stop',message:{content:' '.repeat(20000)+'{}'}}],usage:{completion_tokens:5000}}
+      },{model:'offline-control',id,caseKey:validationKey(id),maxTurns,variant:'Harold',charge:()=>reserve(scratch,()=>{})}),
       saveCase:r=>completed.push(JSON.stringify(r)),checkpoint:s=>checkpoints.push(JSON.stringify(s))})
     const stopped=await simulate([])
     assert.equal(stopped.status,'eliminated')
     assert.equal(actualRequests,14)
     assert.equal(scratch.used,14)
-    assert.equal(scratch.outputUsed,28)
+    assert.equal(scratch.outputUsed,70000)
     const restored=completed.map(s=>JSON.parse(s))
     assert(restored.every(r=>r.split==='validation'&&r.caseKey===validationKey(r.id)))
     assert.throws(()=>publicCase(inventory('blind')[0].key,'traversal'))

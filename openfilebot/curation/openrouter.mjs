@@ -14,7 +14,7 @@ function status(){
     return r?[{id,pass:r.pass,turns:r.turns,tools:r.trace?.map(t=>t.name),failedChecks:r.failedChecks}]:[]
   })
   console.log(JSON.stringify({model,scoreDir,locked:existsSync('results/api.lock'),
-    requests:ledger?.used??0,outputReservedOrUsed:ledger?.outputUsed??0,
+    requests:ledger?.used??0,completionTokens:ledger?.outputUsed??0,
     status:state?.status??'not started',next:state?.next?.id,interrupted:state?.interruptedCase,reason:state?.interruption,
     skipped:state?.skipped?.length,passed:cases.filter(r=>r.pass).length,cases}))
 }

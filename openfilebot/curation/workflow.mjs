@@ -167,7 +167,7 @@ export class Workflow{
       {role:'user',content:isolated?JSON.stringify(input):input}]
   }
   close(){rmSync(this.workspace,{recursive:true,force:true})}
-  body(){return {messages:this.messages,...(this.stage==='workflow'||this.action||this.segment?{tools:this.menu,tool_choice:'auto'}:{}),temperature:0,seed:314159,max_tokens:384,stream:false}}
+  body(){return {messages:this.messages,...(this.stage==='workflow'||this.action||this.segment?{tools:this.menu,tool_choice:'auto'}:{}),temperature:0,seed:314159,stream:false}}
   snapshot(){return {known:distances(this.c.brief.seed,this.links),seen:new Set(this.seen),available:new Set(this.available),acquired:new Set(this.acquired),saved:this.saved,miss:this.miss,pending:this.pending,verified:this.verified,repaired:this.repaired}}
   call(name,args,before=this.snapshot()){
     const c=this.c

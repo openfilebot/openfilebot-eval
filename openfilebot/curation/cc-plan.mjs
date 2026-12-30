@@ -58,7 +58,7 @@ export function planWorker(){
       if(choice?.finish_reason==='stop')try{reply=JSON.parse(choice.message.content)}catch{}
       return {result:{id:'cc-plan',split:'public-calibration',trace,reply,reason:stop??choice?.finish_reason,...assessPlan(reply,seen,violations)}}
     }
-    return {body:structuredClone({messages,tools,tool_choice:'auto',temperature:0,max_tokens:512,stream:false})}
+    return {body:structuredClone({messages,tools,tool_choice:'auto',temperature:0,stream:false})}
   }}
 }
 if(import.meta.main){

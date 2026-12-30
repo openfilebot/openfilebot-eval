@@ -15,7 +15,6 @@ const rounds=Array.from({length:7},(_,i)=>segments.map(f=>panels[f][i]))
 export const allCases=['intent',...rounds.flat(),...Object.values(extra).flat(),...segments,'workflow']
 export const cost=id=>id==='workflow'?18:ladder[id]?.turns??limits[id]??1
 export const policy={version:2,looks:[3,5,6,7],floor:0.86,alpha:0.05,probeLimit:1}
-export const outputLimit=24*384
 
 // Exact one-sided binomial upper limit. Bonferroni over four families x four
 // prespecified looks. A screening heuristic on correlated, non-IID fixtures.
@@ -54,7 +53,7 @@ function assess(f,done,mode){
   const status=stopped?'eliminated':looks.at(-1)?.n===7?'complete':'screening'
   return {status,looks}
 }
-export function decide(rows,{mode='adaptive',remaining,outputRemaining=Infinity,incompatible=false}){
+export function decide(rows,{mode='adaptive',remaining,incompatible=false}){
   if(!['adaptive','exhaustive'].includes(mode))throw Error('Invalid screening mode')
   const done=new Map()
   for(const r of rows){
@@ -64,10 +63,10 @@ export function decide(rows,{mode='adaptive',remaining,outputRemaining=Infinity,
   const groups=Object.fromEntries(segments.map(f=>[f,assess(f,done,mode)]))
   const stopped=segments.filter(f=>groups[f].status==='eliminated')
   const skipped=new Set(stopped.flatMap(f=>[...panels[f],...extra[f],f,'workflow']).filter(id=>!done.has(id)))
-  const room=Math.min(remaining,Math.floor(outputRemaining/384))
+  const room=remaining
   const fits=id=>cost(id)<=room
   const pending=allCases.filter(id=>!done.has(id))
-  const state={mode,policy,groups,remaining,outputRemaining:Number.isFinite(outputRemaining)?outputRemaining:null,
+  const state={mode,policy,groups,remaining,
     tested:done.size,skipped:[...skipped],pending:pending.filter(id=>!skipped.has(id)),next:null}
   if(incompatible)return {...state,status:'incompatible'}
   if(!pending.length)return {...state,status:'complete'}
@@ -78,7 +77,7 @@ export function decide(rows,{mode='adaptive',remaining,outputRemaining=Infinity,
   if(!done.has('intent')&&fits('intent'))return pick('intent','screen')
   // Preserve a full listener episode before optional diagnostics consume a small pilot.
   // Never launch on a zero-evidence family; allow a clean opening round when
-  // the completion allowance cannot cover both the full screen and the episode.
+  // the request allowance cannot cover both the full screen and the episode.
   const opening=rounds.slice(0,3).flat()
   const missing=opening.filter(id=>!done.has(id))
   const early=rounds[0].every(id=>done.get(id)?.pass)&&room===cost('workflow')
@@ -109,27 +108,24 @@ export function decide(rows,{mode='adaptive',remaining,outputRemaining=Infinity,
   return {...state,status:state.pending.length?'budget-deferred':stopped.length===segments.length?'eliminated':'specialist'}
 }
 
-// Reservation is written before transport. Unused output capacity is returned
-// only on a valid usage report. Never refund a request or an unknown usage.
-export function reserve(b,adaptive,persist){
+// Reserve a request before dispatch. Token usage is telemetry only.
+export function reserve(b,persist){
   if(b.limit!==36||!Number.isSafeInteger(b.used)||b.used<0||b.used>=36)throw Error('Stopped or exhausted pilot budget')
-  b.outputUsed??=b.used*384
-  if(!Number.isSafeInteger(b.outputUsed)||b.outputUsed<0||b.outputUsed>b.used*384||
-    (adaptive&&b.outputUsed+384>outputLimit))throw Error('Invalid or exhausted output budget')
-  b.used++;b.outputUsed+=384;persist(b)
+  b.outputUsed??=0
+  b.missingUsage??=0
+  b.used++;b.missingUsage++;persist(b)
   let settled=false
   return usage=>{
     if(settled)throw Error('Usage already settled')
     settled=true
     const n=usage?.completion_tokens
-    if(Number.isSafeInteger(n)&&n>=0&&n<=384){b.outputUsed-=384-n;persist(b)}
+    if(Number.isSafeInteger(n)&&n>=0){b.outputUsed+=n;b.missingUsage--;persist(b)}
   }
 }
 
 export async function screen({rows,mode,budget,execute,saveCase,checkpoint,incompatible=false}){
   for(;;){
-    const state=decide(rows,{mode,remaining:budget.limit-budget.used,
-      outputRemaining:mode==='adaptive'?Math.max(0,outputLimit-(budget.outputUsed??budget.used*384)):Infinity,incompatible})
+    const state=decide(rows,{mode,remaining:budget.limit-budget.used,incompatible})
     checkpoint(state)
     if(!state.next)return state
     const {id,kind,maxTurns}=state.next

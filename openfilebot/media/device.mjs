@@ -16,10 +16,10 @@ export function helper(){
   return join(folder,'pplx.exe')
 }
 export function payload(body){
-  if(body.model!==model||body.max_tokens!==384||body.stream!==false||
+  if(body.model!==model||body.stream!==false||
      body.messages.filter(m=>m.role==='user').length!==1)throw Error('Unexpected pilot settings')
-  const {messages,tools,temperature,seed,max_tokens,stream}=body
-  return JSON.stringify({model,messages,tools,temperature,seed,max_tokens,stream,reasoning:{enabled:false}})
+  const {messages,tools,temperature,seed,stream}=body
+  return JSON.stringify({model,messages,tools,temperature,seed,stream})
 }
 export function decode(raw){
   const status=Number(raw.slice(-3))
