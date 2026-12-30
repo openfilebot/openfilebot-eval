@@ -5,14 +5,16 @@ import {episode} from '../media/api.mjs'
 import {catalog} from './catalog.mjs'
 import assert from 'node:assert/strict'
 import {bridge,save,halt} from '../week.mjs'
-const files=['catalog.mjs','workflow.mjs','test.mjs','worker.mjs','mp3.py']
+const files=['catalog.mjs','workflow.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
 const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
 const container='haven-mausbot',tmp='/tmp/harold-'+suite
 const cmd=(...args)=>execFileSync('wslc.exe',args,{encoding:'utf8',timeout:60000}).trim()
-function prepare(integration=false){
-  if(cmd('exec',container,'dsh','--version')!=='0.4.0-alpha.1')throw Error('Unexpected DSH version')
+function prepare(integration=false,setup=false){
   cmd('exec',container,'mkdir','-p',tmp)
   for(const f of files)cmd('cp','curation/'+f,container+':'+tmp+'/')
+  if(setup)cmd('exec','-w',tmp,container,'npm','ci','--ignore-scripts','--no-audit','--no-fund')
+  else try{cmd('exec','-w',tmp,container,'test','-f','node_modules/@deepseek-ai/dsh-tools/package.json')}
+  catch{throw Error('Initialize this suite first: node curation/run.mjs --setup')}
   console.log(cmd('exec','-w',tmp,container,'node','test.mjs',...(integration?['--integration']:[])))
   if(integration)cmd('exec','-w',tmp,container,'rm','-f','discovery.mp3','cooldown.mp3')
 }
@@ -20,7 +22,7 @@ const stages=['workflow','intent','traversal','bridge','discography','availabili
 function report(rows){
   const workflow=rows.find(r=>r.id==='workflow')
   const isolated=rows.filter(r=>r.id!=='workflow')
-  return {suite,model:rows[0].model,split:rows[0].split,
+  return {suite,model:rows[0].model,split:rows[0].split,dshTools:rows[0].dshTools,
     autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace}:null,
     isolated:{passed:isolated.filter(r=>r.pass).length,tested:isolated.length,
       stages:Object.fromEntries(isolated.map(r=>[r.id,{pass:r.pass,reason:r.reason,...r.diagnostics}]))},
@@ -55,7 +57,7 @@ export async function runHarold({model,complete}){
   }finally{worker?.end();unlinkSync(lock)}
 }
 if(import.meta.main){
-  prepare(process.argv.includes('--integration'))
+  prepare(process.argv.includes('--integration'),process.argv.includes('--setup'))
   const worker=bridge('worker.mjs',tmp)
   try{
     const c=catalog('dev')

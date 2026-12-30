@@ -2,6 +2,8 @@
 
 ## Active scope: Harold only
 
+Initialize each new suite once with `node curation/run.mjs --setup`. This installs lockfile-pinned DSH tools 0.4.1-alpha.1 in the isolated WSLC suite directory using npm, with lifecycle scripts disabled. It does not install a global CLI, change the bot profile or contact a model. Repeat setup after the container is recreated. Ordinary controls use the installed package offline. The suite hash includes the lockfile, and the worker records the actual tools version. This checks schema validation, not the whole DSH agent loop. Older non-Harold runners keep their historical runtime pins.
+
 Run `node curation/run.mjs` for offline WSLC controls. The active device entrypoint now runs one Harold curation episode followed by 18 independent development checks. It does not invoke the older neutral, other-persona or audio-rendering pilots. Each isolated check gets fresh context and trusted inputs, not the end-to-end model's earlier mistakes. The dev and holdout fixtures use separate catalogs but share task structure; they do not establish generalization to unseen workflow families.
 
 Keep autonomy and capability separate. A candidate gets one unassisted user request. Regardless of a task failure, the evaluator starts fresh, independent probes from trusted inputs. These are not extra user turns, repairs or credits toward autonomous success. Transport failures and stop guards can interrupt evaluation. The pilot writes scorecard.json alongside episode traces after each completed case. Read untested separately from failed. Autonomous progress counts observed evidence, not a percentage of the preferred path; the first rejected tool call does not necessarily identify the root cause.
