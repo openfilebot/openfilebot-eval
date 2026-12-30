@@ -58,7 +58,7 @@ export function decide(rows,{mode='adaptive',remaining,outputRemaining=Infinity,
   if(!['adaptive','exhaustive'].includes(mode))throw Error('Invalid screening mode')
   const done=new Map()
   for(const r of rows){
-    if(!allCases.includes(r.id)||done.has(r.id)||typeof r.pass!=='boolean'||!['dev','validation'].includes(r.split)||r.split!==rows[0].split||r.reason==='timeout')throw Error('Invalid screening checkpoint')
+    if(!allCases.includes(r.id)||done.has(r.id)||typeof r.pass!=='boolean'||!['dev','validation'].includes(r.split)||r.split!==rows[0].split||['timeout','truncated'].includes(r.reason))throw Error('Invalid screening checkpoint')
     done.set(r.id,r)
   }
   const groups=Object.fromEntries(segments.map(f=>[f,assess(f,done,mode)]))
@@ -136,10 +136,10 @@ export async function screen({rows,mode,budget,execute,saveCase,checkpoint,incom
     let row
     try{
       row=await execute(id,maxTurns)
-      if(row.reason==='timeout')throw Error('Episode timed out')
+      if(['timeout','truncated'].includes(row.reason))throw Object.assign(Error('Incomplete episode'),{code:row.reason})
     }catch(e){
       const status=e?.code==='UNSUPPORTED_TOOLS'?'incompatible':'interrupted'
-      checkpoint({...state,status,interruptedCase:id,next:null})
+      checkpoint({...state,status,interruptedCase:id,interruption:e.code==='truncated'?'truncated':'other',next:null})
       if(status==='incompatible')return {...state,status,next:null}
       throw e
     }

@@ -24,7 +24,10 @@ export function prepare(){
   log(suite,cmd('exec','-w',tmp,container,'node','worker.mjs','--test'))
 }
 export function bridge(script='worker.mjs',workdir=tmp){
-  const child=spawn('wslc.exe',['exec','-i','-w',workdir,container,'node',script],{stdio:['pipe','pipe','inherit']})
+  const stdio=['pipe','pipe','inherit']
+  const child=process.platform==='linux'
+    ?spawn(process.execPath,[script],{cwd:workdir,stdio,env:{PATH:process.env.PATH,LANG:'C.UTF-8'}})
+    :spawn('wslc.exe',['exec','-i','-w',workdir,container,'node',script],{stdio})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   child.stdin.on('error',()=>{})
   return {end:()=>child.stdin.end(),async ask(input){

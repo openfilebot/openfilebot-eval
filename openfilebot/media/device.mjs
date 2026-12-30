@@ -6,6 +6,11 @@ import {runHarold} from '../curation/run.mjs'
 const model='tencent/hy4.1-flash'
 export function helper(){
   const folder=process.env.PERPLEXITY_BUNDLE_DIR||process.env.REMOTEBOX_BUNDLE_DIR
+  if(process.platform==='linux'){
+    if(!folder||!isAbsolute(folder)||!existsSync(join(folder,'pplx')))
+      throw Error('Container credential helper unavailable; no model request made')
+    return join(folder,'pplx')
+  }
   if(process.platform!=='win32'||!folder||!isAbsolute(folder)||!existsSync(join(folder,'pplx.exe')))
     throw Error('Windows secure credential helper unavailable; offline only')
   return join(folder,'pplx.exe')
@@ -14,7 +19,7 @@ export function payload(body){
   if(body.model!==model||body.max_tokens!==384||body.stream!==false||
      body.messages.filter(m=>m.role==='user').length!==1)throw Error('Unexpected pilot settings')
   const {messages,tools,temperature,seed,max_tokens,stream}=body
-  return JSON.stringify({model,messages,tools,temperature,seed,max_tokens,stream})
+  return JSON.stringify({model,messages,tools,temperature,seed,max_tokens,stream,reasoning:{enabled:false}})
 }
 export function decode(raw){
   const status=Number(raw.slice(-3))
@@ -30,9 +35,10 @@ export function decode(raw){
   const first=data.choices?.[0]
   if(!first?.message||data.error)throw Error('Missing completion')
   const {content,tool_calls}=first.message
-  const {prompt_tokens,completion_tokens,total_tokens}=data.usage||{}
+  const {prompt_tokens,completion_tokens,total_tokens,completion_tokens_details}=data.usage||{}
+  const reasoning_tokens=completion_tokens_details?.reasoning_tokens
   return {choices:[{finish_reason:first.finish_reason,message:{content,tool_calls}}],
-    usage:{prompt_tokens,completion_tokens,total_tokens}}
+    usage:{prompt_tokens,completion_tokens,total_tokens,...(Number.isSafeInteger(reasoning_tokens)?{reasoning_tokens}:{})}}
 }
 export function pilotOptions(options){
   if(options.length>1)throw Error('Choose one pilot mode')
@@ -50,7 +56,8 @@ if(import.meta.main){
     if(!/^custom-cred:[0-9a-f-]+@openrouter\.ai$/i.test(handle||''))throw Error('Approved OpenRouter vault handle required')
     const complete=(body,signal)=>new Promise((resolve,reject)=>{
       const input=payload(body)
-      const proc=execFile(binary,['credentials','run',handle,'--',join(process.env.SystemRoot,'System32','curl.exe'),
+      const curl=process.platform==='linux'?'/usr/bin/curl':join(process.env.SystemRoot,'System32','curl.exe')
+      const proc=execFile(binary,['credentials','run',handle,'--',curl,
         '-q','--silent','--proto','=https','--connect-timeout','30','--header','Content-Type: application/json',
         '--data-binary','@-','--write-out','%{http_code}','https://openrouter.ai/api/v1/chat/completions'],
         {encoding:'utf8',windowsHide:true,signal},(err,stdout)=>{

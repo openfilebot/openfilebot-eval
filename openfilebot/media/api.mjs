@@ -20,8 +20,8 @@ export async function episode(worker,complete,{model,id,variant,signal,charge,ma
     const choice=data.choices?.[0]
     if(!choice?.message)throw Error('Invalid completion envelope')
     if(typeof settle==='function')settle(data.usage)
-    const {prompt_tokens,completion_tokens,total_tokens}=data.usage||{}
-    usage.push({prompt_tokens,completion_tokens,total_tokens})
+    const {prompt_tokens,completion_tokens,total_tokens,reasoning_tokens}=data.usage||{}
+    usage.push({prompt_tokens,completion_tokens,total_tokens,...(Number.isSafeInteger(reasoning_tokens)?{reasoning_tokens}:{})})
     const {content,tool_calls}=choice.message
     step=await worker.ask({choice:{finish_reason:choice.finish_reason,message:{content,tool_calls}}})
   }

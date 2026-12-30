@@ -8,7 +8,7 @@ assert.throws(()=>pilotOptions(['--bad']))
 assert.throws(()=>decode('{"error":{"code":"unsupported_tools"}}400'),{code:'UNSUPPORTED_TOOLS'})
 assert.throws(()=>decode('{"error":{"code":"unsupported_tools"}}429'),/HTTP 429/)
 const body={model:'tencent/hy4.1-flash',max_tokens:384,stream:false,messages:[{role:'user',content:'fixture'}]}
-assert.deepEqual(JSON.parse(payload({...body,gold:'excluded'})),body)
+assert.deepEqual(JSON.parse(payload({...body,gold:'excluded'})),{...body,reasoning:{enabled:false}})
 assert.throws(()=>payload({...body,model:'other'}))
 assert.throws(()=>payload({...body,messages:[...body.messages,...body.messages]}))
 assert.throws(()=>decode('discard429'),/HTTP 429/)

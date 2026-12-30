@@ -67,11 +67,12 @@ assert.equal(low.result.skipped.length,0)
 assert.equal((await replay(()=>true,{outputUsed:outputLimit-383})).calls.length,0)
 assert.throws(()=>decide([row('intent',false),row('intent',false)],{remaining:4}))
 assert.throws(()=>decide([{...row('intent',false),split:'holdout'}],{remaining:4}))
-for(const kind of ['timeout','rate','unsupported']){
+assert.throws(()=>decide([{...row('intent',false),reason:'truncated'}],{remaining:4}))
+for(const kind of ['timeout','truncated','rate','unsupported']){
   const rows=[],states=[]
   const run=screen({rows,mode:'adaptive',budget:{used:0,limit:36},saveCase:()=>assert.fail(),
     checkpoint:x=>states.push(x),execute:async id=>{
-      if(kind==='timeout')return {...row(id,false),reason:'timeout'}
+      if(kind==='timeout'||kind==='truncated')return {...row(id,false),reason:kind}
       throw Object.assign(Error('provider'),{code:kind==='unsupported'?'UNSUPPORTED_TOOLS':'HTTP_429'})
     }})
   if(kind==='unsupported')assert.equal((await run).status,'incompatible')

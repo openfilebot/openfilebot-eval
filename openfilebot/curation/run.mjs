@@ -12,9 +12,20 @@ import assert from 'node:assert/strict'
 import {bridge,save,halt} from '../week.mjs'
 const files=['catalog.mjs','dataset.mjs','corpus.test.mjs','listener.mjs','listener.test.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','dimensions.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
 const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/adaptive.mjs','curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
-const container='haven-mausbot',tmp='/tmp/harold-'+suite
+const native=process.platform==='linux'
+export const scoreDir='results/harold-'+suite
+const container='haven-mausbot',tmp=native?'curation':'/tmp/harold-'+suite
 const cmd=(...args)=>execFileSync('wslc.exe',args,{encoding:'utf8',timeout:60000}).trim()
 function prepare(integration=false,setup=false){
+  if(native){
+    const env={PATH:process.env.PATH,HOME:process.env.HOME,LANG:'C.UTF-8'}
+    if(execFileSync('dsh',['--version'],{encoding:'utf8',env}).trim()!=='0.4.1-alpha.1')throw Error('DSH version mismatch')
+    const opts={cwd:tmp,encoding:'utf8',stdio:['ignore','inherit','inherit'],env}
+    if(setup)execFileSync('npm',['ci','--ignore-scripts','--no-audit','--no-fund'],opts)
+    execFileSync(process.execPath,['test.mjs',...(integration?['--integration']:[])],opts)
+    if(integration)for(const f of ['discovery.mp3','cooldown.mp3'])if(existsSync(tmp+'/'+f))unlinkSync(tmp+'/'+f)
+    return
+  }
   cmd('exec',container,'mkdir','-p',tmp)
   for(const f of files)cmd('cp','curation/'+f,container+':'+tmp+'/')
   if(setup)cmd('exec','-w',tmp,container,'npm','ci','--ignore-scripts','--no-audit','--no-fund')
@@ -45,7 +56,7 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
   if(!['adaptive','exhaustive','pilot'].includes(mode)||(segmentsOnly&&ladderKey!==undefined)||
     (mode!=='pilot'&&(segmentsOnly||ladderKey!==undefined)))throw Error('Choose one pilot mode')
   const plan=ladderKey!==undefined?ladderPlan(ladderKey):segmentsOnly?segments:stages
-  const out='results/harold-'+suite
+  const out=scoreDir
   mkdirSync(out,{recursive:true})
   const lock='results/api.lock',ledger='results/api-requests.json'
   writeFileSync(lock,String(process.pid),{flag:'wx'})
@@ -68,6 +79,10 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
       const r=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns,caseKey:validationKey(id)})
       if(r.split!=='validation'||r.caseKey!==validationKey(id))throw Error('Worker case mismatch')
       if(r.reason==='timeout')throw Error('Timed out; unscored')
+      if(r.reason==='truncated'){
+        save(out+'/incomplete-'+id+'.json',{id,suite,model,reason:r.reason,turns:r.turns,usage:r.usage})
+        throw Object.assign(Error('Completion limit reached; unscored'),{code:'truncated'})
+      }
       return {...r,suite,provider:'openrouter'}
     }
     const path=out+'/screening.json'
@@ -98,7 +113,9 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
 if(import.meta.main){
   await import('./adaptive.test.mjs')
   prepare(process.argv.includes('--integration'),process.argv.includes('--setup'))
-  const checkCorpus=seed=>JSON.parse(execFileSync('wslc.exe',['exec','-i','-w',tmp,container,'node','corpus.test.mjs'],{input:seed,encoding:'utf8',timeout:90000}))
+  const checkCorpus=seed=>JSON.parse(execFileSync(native?process.execPath:'wslc.exe',
+    native?['curation/corpus.test.mjs']:['exec','-i','-w',tmp,container,'node','corpus.test.mjs'],
+    {input:seed,encoding:'utf8',timeout:90000}))
   const audit=checkCorpus('0'.repeat(64))
   console.log('Public rehearsal, not blind data:',audit.checks,audit.baselines.combined)
   if(process.argv.includes('--freeze')){
