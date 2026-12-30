@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './ladder.test.mjs'
 import {catalog,grade,pass} from './catalog.mjs'
 import {Workflow,preferred,units} from './workflow.mjs'
 let seq=0

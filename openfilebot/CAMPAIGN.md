@@ -29,6 +29,21 @@ Offline controls exercise all three levels on both splits. Only development case
 
 The scorecard separates pass counts, failed checks, observed tool errors, turn counts, and untested cases. Its comparisons pair each segment with related atomic probes. A mismatch suggests where to investigate, not a causal diagnosis. Missing evidence is marked incomplete; no score is imputed. There is only one synthetic case per segment per split, so this is not a statistical complexity threshold.
 
+## Difficulty ladders
+
+The four categories have equal case counts. Each rung starts fresh, receives one task, and is scored independently even if an earlier rung failed. The 16 ladder cases supplement rather than replace the original 23 cases per split. They use synthetic state and simulated MP3s. The shortlisting and repair actions are evaluator adapters, not claims about installed production plugins.
+
+| Category | Level 1 | Level 2 | Level 3 | Level 4 |
+| --- | --- | --- | --- | --- |
+| Discovery | Direct instrumental neighbor | Two-hop deep cut | Producer branch amid cycles | Geo-only endpoint |
+| Curation | Order fixed tracks | Filter eligibility and sequence | Exact duration and artist diversity | Peak on track three, then ease down |
+| Acquisition | Confirmed source | Search before download | Replace missing source | Reconcile uncertain submission without retry |
+| Delivery | Verify existing MP3 | Assemble and verify | Detect and withhold damaged MP3 | Repair in place and verify again |
+
+The optional device selector accepts one of `--ladder=discover`, `--ladder=curate`, `--ladder=replace`, `--ladder=deliver` for four levels of one category, or `--ladder=1` through `--ladder=4` for a balanced slice across categories. Per-case turn limits including final answers are 8, 4, 7 and 6 respectively, held constant within each category. A balanced slice reserves up to 25 requests. The same cumulative 36-request guard applies; all 16 cannot be guaranteed within it. No selector runs a holdout API case. Ordinary offline setup and tests call no models.
+
+Read scorecard.ladders by category. The contiguous count stops at the first missing or failed rung. First observed failure and subsequent successes are reported separately. A missing level is not negative evidence. Levels are designed challenges, not empirically calibrated ranks. One task per rung per split cannot establish a reliable model ceiling or musical taste. In particular the curation arc measures explicit brief compliance, not listening quality.
+
 ## Archived broader evaluation
 
 Device only. No Cloud relay. Run `node media/device.mjs --check` to check for the bundled Windows credential helper without using the network. If absent, keep testing offline. Only a current approved vault handle for OpenRouter may be supplied to the device runner; never pass a raw key. The pilot pins tencent/hy4.1-flash and a cumulative limit of 36 requests.

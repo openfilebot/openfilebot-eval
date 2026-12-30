@@ -4,9 +4,10 @@ import {readFileSync,writeFileSync,mkdirSync,existsSync,unlinkSync} from 'node:f
 import {episode} from '../media/api.mjs'
 import {catalog} from './catalog.mjs'
 import {segments,limits,compareLevels} from './segments.mjs'
+import {ladder,ladderPlan,ladderReport} from './ladder.mjs'
 import assert from 'node:assert/strict'
 import {bridge,save,halt} from '../week.mjs'
-const files=['catalog.mjs','workflow.mjs','segments.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
+const files=['catalog.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
 const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
 const container='haven-mausbot',tmp='/tmp/harold-'+suite
 const cmd=(...args)=>execFileSync('wslc.exe',args,{encoding:'utf8',timeout:60000}).trim()
@@ -22,20 +23,22 @@ function prepare(integration=false,setup=false){
 const stages=['workflow','intent','traversal','bridge','discography','availability','dedup','selection','sequence','recovery','acquire','save','verify','answer','routing','source','uncertain','chapters','delivery']
 function report(rows){
   const workflow=rows.find(r=>r.id==='workflow')
-  const isolated=rows.filter(r=>r.id!=='workflow'&&!segments.includes(r.id))
+  const isolated=rows.filter(r=>r.id!=='workflow'&&stages.includes(r.id))
   const middle=rows.filter(r=>segments.includes(r.id))
   return {suite,model:rows[0].model,split:rows[0].split,dshTools:rows[0].dshTools,
     autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace}:null,
-    comparisons:compareLevels(rows),
+    comparisons:compareLevels(rows),ladders:ladderReport(rows),
     intermediate:{tested:middle.length,passed:middle.filter(r=>r.pass).length,
       stages:Object.fromEntries(middle.map(r=>[r.id,{pass:r.pass,reason:r.reason,turns:r.turns,calls:r.trace.length,
         checks:r.checks,failedChecks:r.failedChecks,firstToolError:r.firstToolError}]))},
     isolated:{passed:isolated.filter(r=>r.pass).length,tested:isolated.length,
       stages:Object.fromEntries(isolated.map(r=>[r.id,{pass:r.pass,reason:r.reason,...r.diagnostics}]))},
-    untested:[...stages,...segments].filter(id=>!rows.some(r=>r.id===id))}
+    untested:[...stages,...segments,...Object.keys(ladder)].filter(id=>!rows.some(r=>r.id===id))}
 }
-export async function runHarold({model,complete,segmentsOnly=false}){
+export async function runHarold({model,complete,segmentsOnly=false,ladderKey}){
   if(model!=='tencent/hy4.1-flash'||halt())throw Error('Pilot unavailable')
+  if(segmentsOnly&&ladderKey!==undefined)throw Error('Choose one pilot mode')
+  const plan=ladderKey!==undefined?ladderPlan(ladderKey):segmentsOnly?segments:stages
   const out='results/harold-'+suite
   mkdirSync(out,{recursive:true})
   const lock='results/api.lock',ledger='results/api-requests.json'
@@ -49,10 +52,10 @@ export async function runHarold({model,complete,segmentsOnly=false}){
       budget.used++;save(ledger,budget)
     }
     worker=bridge('worker.mjs',tmp)
-    const rows=[...stages,...segments].map(id=>out+'/'+id+'.json').filter(p=>existsSync(p)).map(p=>JSON.parse(readFileSync(p)))
-    const pending=(segmentsOnly?segments:stages).filter(id=>!rows.some(r=>r.id===id))
-    const cost=id=>id==='workflow'?18:limits[id]??1
-    if(segmentsOnly&&pending.reduce((n,id)=>n+cost(id),0)>budget.limit-budget.used)throw Error('Insufficient remaining shared budget for all pending segments')
+    const rows=[...stages,...segments,...Object.keys(ladder)].map(id=>out+'/'+id+'.json').filter(p=>existsSync(p)).map(p=>JSON.parse(readFileSync(p)))
+    const pending=plan.filter(id=>!rows.some(r=>r.id===id))
+    const cost=id=>id==='workflow'?18:ladder[id]?.turns??limits[id]??1
+    if(pending.reduce((n,id)=>n+cost(id),0)>budget.limit-budget.used)throw Error('Insufficient shared budget for pending cases')
     for(const id of pending){
       const path=out+'/'+id+'.json'
       const result=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns:cost(id)})
@@ -112,7 +115,7 @@ if(import.meta.main){
     assert(!score.autonomous.pass&&score.autonomous.progress.tracksSeen===0)
     assert.equal(score.isolated.tested,18)
     assert.equal(score.isolated.passed,3)
-    assert.equal(report(rows.slice(0,1)).untested.length,22)
+    assert.equal(report(rows.slice(0,1)).untested.length,38)
     const search=t=>['prowlarr_search',{type:'music',query:t.release}]
     const plans={
       discover:[actions.slice(1,7),{path:c.path,ids:c.ids}],
@@ -141,7 +144,22 @@ if(import.meta.main){
     assert.equal(score.comparisons.curate.status,'incomplete')
     assert.equal(compareLevels([{id:'curate',pass:false},...['selection','sequence','dedup'].map(id=>({id,pass:true}))]).curate.status,'segment failed despite passing probes')
     assert.equal(full.isolated.passed,3)
-    assert(!full.autonomous.pass&&!full.untested.length)
+    assert(!full.autonomous.pass&&full.untested.length===16)
+    for(const id of Object.keys(ladder)){
+      const r=await episode(worker,async body=>{
+        assert.equal(body.messages.length,2)
+        assert(body.tools.length>0)
+        return {choices:[{finish_reason:'stop',message:{content:'{}'}}]}
+      },{id,variant:'Harold',model:'offline-control',charge(){},maxTurns:ladder[id].turns})
+      assert(!r.pass&&r.failedChecks.length>0,id)
+      rows.push(r)
+    }
+    const matrix=report(rows)
+    assert.equal(matrix.untested.length,0)
+    assert.equal(matrix.isolated.tested,18)
+    assert.equal(matrix.intermediate.tested,4)
+    assert(Object.values(matrix.ladders).every(x=>x.tested===4&&x.passed===0))
+    console.log('PASS: WSLC worker isolated all 16 ladder cases and rejected empty answers')
     console.log('PASS: four independent intermediate workflows after immediate autonomous failure')
     console.log(suite,'PASS: immediate workflow failure; all 18 probes scored independently, including two native tool calls. No API calls.')
   }finally{worker.end()}

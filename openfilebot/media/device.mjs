@@ -46,6 +46,8 @@ if(import.meta.main){
       proc.stdin.on('error',()=>reject(Error('Request input failed')))
       proc.stdin.end(input)
     })
-    await runHarold({model,complete,segmentsOnly:process.argv.includes('--segments')})
+    const options=process.argv.slice(3)
+    if(options.length>1||options.some(x=>x!=='--segments'&&!x.startsWith('--ladder=')))throw Error('Invalid pilot option')
+    await runHarold({model,complete,segmentsOnly:options.includes('--segments'),ladderKey:options.find(x=>x.startsWith('--ladder='))?.slice(9)})
   }
 }
