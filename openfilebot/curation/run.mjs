@@ -63,8 +63,8 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
   let worker
   try{
     prepare()
-    const budget=existsSync(ledger)?JSON.parse(readFileSync(ledger)):{used:0,limit:36}
-    if(budget.limit!==36||!Number.isSafeInteger(budget.used)||budget.used<0||budget.used>36)throw Error('Invalid request ledger')
+    const budget=existsSync(ledger)?JSON.parse(readFileSync(ledger)):{used:0}
+    if(!Number.isSafeInteger(budget.used)||budget.used<0)throw Error('Invalid request ledger')
     const charge=()=>{
       if(halt())throw Error('Campaign stopped')
       return reserve(budget,b=>save(ledger,b))
@@ -89,7 +89,7 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
     const incompatible=existsSync(path)&&JSON.parse(readFileSync(path)).status==='incompatible'
     if(incompatible)throw Error('Candidate previously reported incompatible tool support')
     if(mode!=='pilot'){
-      const result=await screen({rows,mode,budget,execute,
+      const result=await screen({rows,mode,execute,
         saveCase:r=>save(out+'/'+r.id+'.json',r),
         checkpoint:state=>{
           save(path,{suite,model,...state})
@@ -99,7 +99,6 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mod
       return result
     }
     const pending=plan.filter(id=>!rows.some(r=>r.id===id))
-    if(pending.reduce((n,id)=>n+cost(id),0)>budget.limit-budget.used)throw Error('Insufficient shared budget for pending cases')
     for(const id of pending){
       const path=out+'/'+id+'.json'
       const result=await execute(id,cost(id))
@@ -135,9 +134,9 @@ if(import.meta.main){
   }
   const worker=bridge('worker.mjs',tmp)
   try{
-    const scratch={limit:36,used:0},completed=[],checkpoints=[]
+    const scratch={used:0},completed=[],checkpoints=[]
     let actualRequests=0
-    const simulate=rows=>screen({mode:'adaptive',rows,budget:scratch,
+    const simulate=rows=>screen({mode:'adaptive',rows,
       execute:(id,maxTurns)=>episode(worker,async()=>{
         actualRequests++
         return {choices:[{finish_reason:'stop',message:{content:' '.repeat(20000)+'{}'}}],usage:{completion_tokens:5000}}

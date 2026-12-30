@@ -53,7 +53,7 @@ function assess(f,done,mode){
   const status=stopped?'eliminated':looks.at(-1)?.n===7?'complete':'screening'
   return {status,looks}
 }
-export function decide(rows,{mode='adaptive',remaining,incompatible=false}){
+export function decide(rows,{mode='adaptive',incompatible=false}){
   if(!['adaptive','exhaustive'].includes(mode))throw Error('Invalid screening mode')
   const done=new Map()
   for(const r of rows){
@@ -63,10 +63,8 @@ export function decide(rows,{mode='adaptive',remaining,incompatible=false}){
   const groups=Object.fromEntries(segments.map(f=>[f,assess(f,done,mode)]))
   const stopped=segments.filter(f=>groups[f].status==='eliminated')
   const skipped=new Set(stopped.flatMap(f=>[...panels[f],...extra[f],f,'workflow']).filter(id=>!done.has(id)))
-  const room=remaining
-  const fits=id=>cost(id)<=room
   const pending=allCases.filter(id=>!done.has(id))
-  const state={mode,policy,groups,remaining,
+  const state={mode,policy,groups,
     tested:done.size,skipped:[...skipped],pending:pending.filter(id=>!skipped.has(id)),next:null}
   if(incompatible)return {...state,status:'incompatible'}
   if(!pending.length)return {...state,status:'complete'}
@@ -74,43 +72,35 @@ export function decide(rows,{mode='adaptive',remaining,incompatible=false}){
     next:{id,kind,maxTurns:cost(id)}})
   // Prioritize the cheapest screening round first. Never jump over a missing
   // prerequisite within a family just because a later case would fit.
-  if(!done.has('intent')&&fits('intent'))return pick('intent','screen')
-  // Preserve a full listener episode before optional diagnostics consume a small pilot.
-  // Never launch on a zero-evidence family; allow a clean opening round when
-  // the request allowance cannot cover both the full screen and the episode.
-  const opening=rounds.slice(0,3).flat()
-  const missing=opening.filter(id=>!done.has(id))
-  const early=rounds[0].every(id=>done.get(id)?.pass)&&room===cost('workflow')
-  if(mode==='adaptive'&&!stopped.length&&!done.has('workflow')&&fits('workflow')&&
-    remaining<pending.reduce((n,id)=>n+cost(id),0)&&(!missing.length||early))
-    return pick('workflow','listener')
+  if(!done.has('intent'))return pick('intent','screen')
   for(const batch of rounds){
     const eligible=batch.filter((id,i)=>!done.has(id)&&!skipped.has(id)&&
       panels[segments[i]].slice(0,panels[segments[i]].indexOf(id)).every(k=>done.has(k)))
-    const id=eligible.find(fits)
+    const id=eligible[0]
     if(id)return pick(id,'screen')
     // One deterministic exploration per candidate, not one per failed family.
     if(batch===rounds[2]&&mode==='adaptive'&&rounds.slice(0,3).flat().every(k=>done.has(k))&&
       rows.filter(r=>r.dispatch==='explore').length<policy.probeLimit){
       const probe=stopped.map(f=>panels[f][groups[f].looks.at(-1).n])
-        .filter(id=>id&&!done.has(id)&&fits(id)).sort((a,b)=>cost(a)-cost(b))[0]
+        .filter(id=>id&&!done.has(id)).sort((a,b)=>cost(a)-cost(b))[0]
       if(probe)return pick(probe,'explore')
     }
   }
   for(const f of segments){
     if(groups[f].status!=='complete')continue
     const id=extra[f].find(k=>!done.has(k))
-    if(id&&fits(id))return pick(id,'diagnostic')
-    if(!id&&!done.has(f)&&fits(f))return pick(f,'segment')
+    if(id)return pick(id,'diagnostic')
+    if(!id&&!done.has(f))return pick(f,'segment')
   }
   if(!stopped.length&&segments.every(f=>done.has(f)&&groups[f].status==='complete')&&
-      !done.has('workflow')&&fits('workflow'))return pick('workflow','final')
-  return {...state,status:state.pending.length?'budget-deferred':stopped.length===segments.length?'eliminated':'specialist'}
+      !done.has('workflow'))return pick('workflow','final')
+  return {...state,status:stopped.length===segments.length?'eliminated':'specialist'}
 }
 
 // Reserve a request before dispatch. Token usage is telemetry only.
 export function reserve(b,persist){
-  if(b.limit!==36||!Number.isSafeInteger(b.used)||b.used<0||b.used>=36)throw Error('Stopped or exhausted pilot budget')
+  if(!Number.isSafeInteger(b.used)||b.used<0||b.used===Number.MAX_SAFE_INTEGER)throw Error('Invalid request ledger')
+  delete b.limit
   b.outputUsed??=0
   b.missingUsage??=0
   b.used++;b.missingUsage++;persist(b)
@@ -123,9 +113,9 @@ export function reserve(b,persist){
   }
 }
 
-export async function screen({rows,mode,budget,execute,saveCase,checkpoint,incompatible=false}){
+export async function screen({rows,mode,execute,saveCase,checkpoint,incompatible=false}){
   for(;;){
-    const state=decide(rows,{mode,remaining:budget.limit-budget.used,incompatible})
+    const state=decide(rows,{mode,incompatible})
     checkpoint(state)
     if(!state.next)return state
     const {id,kind,maxTurns}=state.next
