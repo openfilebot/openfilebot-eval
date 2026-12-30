@@ -32,7 +32,7 @@ function prepare(){
   wsl('exec',container,'mkdir','-p',dir)
   for(const file of files)wsl('cp',file,container+':'+dir+'/')
   const version=wsl('exec',container,'dsh','--version')
-  if(version!=='0.4.0-alpha.1')throw Error('Review DSH version: '+version)
+  if(version!=='0.4.1-alpha.1')throw Error('Review DSH version: '+version)
   log(version,wsl('exec','-w',dir,container,'node','test.mjs'),suite)
 }
 function bridge(){
@@ -84,7 +84,7 @@ function report(print=true){
 async function run(model,attempt){
   const sha=await digest(join(root,model.path))
   const file=out+'/'+sha+'.run.json'
-  const state=read(file,{suite,sha,model,repeat,timeoutMs:180000,started:new Date(),node:process.version,cli:lms('--version'),dsh:'0.4.0-alpha.1',context:4096,rows:{},transportErrors:[]})
+  const state=read(file,{suite,sha,model,repeat,timeoutMs:180000,started:new Date(),node:process.version,cli:lms('--version'),dsh:'0.4.1-alpha.1',context:4096,rows:{},transportErrors:[]})
   const key=c=>c.id+'#'+attempt
   const todo=cases.filter(c=>!state.rows[key(c)]||state.rows[key(c)].error)
     .filter(c=>!flags.includes('--dev')||c.split==='dev')

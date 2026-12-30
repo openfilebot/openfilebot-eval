@@ -18,7 +18,7 @@ export function save(p,data){
 }
 export function prepare(){
   mkdirSync(dir,{recursive:true})
-  if(cmd('exec',container,'dsh','--version')!=='0.4.0-alpha.1')throw Error('DSH version mismatch')
+  if(cmd('exec',container,'dsh','--version')!=='0.4.1-alpha.1')throw Error('DSH version mismatch')
   cmd('exec',container,'mkdir','-p',tmp)
   for(const f of files)cmd('cp','media/'+f,container+':'+tmp+'/')
   log(suite,cmd('exec','-w',tmp,container,'node','worker.mjs','--test'))
