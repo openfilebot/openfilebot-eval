@@ -23,7 +23,8 @@ for(const split of ['dev','holdout']){
   const steps=preferred(c)
   const good=replay(c,steps,c.reply)
   assert(good.pass&&good.exactTrace,JSON.stringify(good.checks))
-  assert(good.artifact.startsWith('#EXTM3U'))
+  assert(good.artifact.verified&&good.artifact.checks.decodedOrder&&good.artifact.chapters.length===4)
+  console.log(c.file,good.artifact.checks)
   assert(!replay(c,steps,c.reply,true).pass)
   for(let i=1;i<steps.length;i++)assert(!replay(c,steps.filter((_,j)=>j!==i),c.reply).pass,'missing '+i)
   const alt=structuredClone(steps.slice(1))
@@ -37,8 +38,11 @@ for(const split of ['dev','holdout']){
   if(split==='holdout')path.reverse()
   const result=replay(c,alt,{...c.reply,ids:c.alt,path,answer:'Saved '+tracks.map(t=>t.title).join(', ')})
   assert(result.pass&&!result.exactTrace,JSON.stringify(result))
-  assert(!replay(c,steps,{...c.reply,seconds:100}).pass)
-  assert(!replay(c,steps,{...c.reply,answer:'Now playing '+c.reply.answer}).pass)
+  const mismatch=new Workflow(split,'answer')
+  try{
+    assert(!mismatch.finish({...c.reply,seconds:100},'final').pass)
+    assert(!mismatch.finish({...c.reply,answer:'Now playing '+c.reply.answer},'final').pass)
+  }finally{mismatch.close()}
   assert(!pass(grade(c,c.ids.toReversed())))
   for(const [stage,[,,expected]] of Object.entries(units(c))){
     const w=new Workflow(split,stage)

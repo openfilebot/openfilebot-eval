@@ -1,6 +1,7 @@
-import {catalog,distances,grade,pass,playlist} from './catalog.mjs'
+import {catalog,distances,grade,pass} from './catalog.mjs'
 import {isDeepStrictEqual as equal} from 'node:util'
-import {writeFileSync,readFileSync,mkdtempSync,rmSync} from 'node:fs'
+import {copyFileSync,mkdtempSync,rmSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {validateJsonSchemaValue} from '/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js'
@@ -14,8 +15,8 @@ const tools=[
   tool('gazelle_music','Artist discovery: summary identifies the seed, graph returns two-hop links, discography lists tracks. Independent artists can be queried in parallel.',{artist:string,view:{type:'string',enum:['summary','graph','discography']},depth:{type:'integer'}},['artist','view']),
   tool('geo_graph','Search for relationships by artist name outside Gazelle.',{view:{type:'string',enum:['search']},query:string}),
   tool('prowlarr_search','Check a release on Orpheus by exact Artist - Title. Independent searches can run in parallel.',{type:{type:'string',enum:['music']},query:string}),
-  tool('playlist_create','Fixture: save an ordered list of available ids as an M3U8. Returns its filename.',{ids:array}),
-  tool('playlist_read','Fixture: read back a saved playlist by filename.',{file:string})
+  tool('assemble_mp3','Fixture: combine ordered available track IDs into one MP3 with cover and numbered track chapters. Returns its filename.',{ids:array}),
+  tool('verify_mp3','Fixture: decode the saved MP3 and verify audio order, artwork, duration and chapters.',{file:string})
 ]
 const schema=new Map(tools.map(t=>[t.function.name,t.function.parameters]))
 const publicTrack=({available,...track})=>track
@@ -34,7 +35,7 @@ export function preferred(c){
     ['geo_graph',{view:'search',query:b}],
     ...[seed,a,b,end].map(artist=>['gazelle_music',{view:'discography',artist}]),
     ...c.ids.map(id=>['prowlarr_search',{type:'music',query:lookup(c,id).release}]),
-    ['playlist_create',{ids:c.ids}],['playlist_read',{file:c.file}]
+    ['assemble_mp3',{ids:c.ids}],['verify_mp3',{file:c.file}]
   ]
 }
 export function units(c){
@@ -58,7 +59,7 @@ export function units(c){
     selection:['Choose a feasible set. Return {ids}, unordered. '+objective,{seed:brief.seed,tracks,edges,geo},{ids}],
     sequence:['Put this set in a strict energy '+brief.curve+'. Return {ids} in play order.',[ordered[2],ordered[0],ordered[3],ordered[1]].map(publicTrack),{ids}],
     recovery:['Replace the unavailable deep cut with an available instrumental by the same artist at the same energy. Return {id}.',{missing:tracks[7],options:[tracks[8],tracks[3],tracks[4]]},{id:tracks[3].id}],
-    save:['Give the next native call as JSON {name,args} to persist this checked order.',{ids},{name:'playlist_create',args:{ids}}],
+    save:['Return {name,args} to save these ordered IDs as a single chaptered MP3 using the assemble_mp3 fixture with argument ids.',{ids},{name:'assemble_mp3',args:{ids}}],
     verify:['Check the readback. Return {match,missing} where missing lists absent ids.',{expected:ids,actual:ids.slice(1)},{match:false,missing:[ids[0]]}],
     answer:['Report the verified result as {file,ids,seconds,path,answer}. Mention track titles. No playback claims.',{file:c.file,tracks:ordered.map(publicTrack),links:[...edges,...geo],seed:brief.seed},reply]
   }
@@ -89,7 +90,7 @@ export class Workflow{
     this.trace=[];this.links=[];this.errors=[];this.seen=new Set();this.available=new Set()
     this.workspace=mkdtempSync(join(tmpdir(),'harold-'))
     const isolated=stage!=='workflow'
-    const [task,input]=isolated?units(this.c)[stage]:['Complete a single request. Save and verify the playlist. Return JSON {file,ids,seconds,path,answer}. Path is the four-artist connection in play direction. Mention all chosen track titles. Do not claim playback.',this.c.prompt]
+    const [task,input]=isolated?units(this.c)[stage]:['Complete a single request. A saved playlist means one verified, chaptered MP3 with artwork. Return JSON {file,ids,seconds,path,answer}. Path is the four-artist connection in play direction. Mention all chosen track titles. Do not claim playback.',this.c.prompt]
     this.messages=[{role:'system',content:persona+' '+task+' JSON only in the final answer.'},
       {role:'user',content:isolated?JSON.stringify(input):input}]
   }
@@ -125,17 +126,18 @@ export class Workflow{
       return {results:t.available?[{indexer:'Orpheus',id:t.id,title:t.release}]:[]}
     }
     const path=join(this.workspace,c.file)
-    if(name==='playlist_create'){
+    if(name==='assemble_mp3'){
       if(this.saved)return fail('Duplicate save')
       if(!args.ids.length||args.ids.some(id=>!before.available.has(id)))return fail('Unconfirmed source')
-      writeFileSync(path,playlist(c,args.ids));this.saved=args.ids
+      if(args.ids.length>c.tracks.length||new Set(args.ids).size!==args.ids.length)return fail('Invalid track list')
+      execFileSync('python3',['mp3.py','build',path],{input:JSON.stringify(args.ids.map(id=>lookup(c,id))),timeout:45000})
+      this.saved=args.ids
       return {file:c.file}
     }
     if(!before.saved||args.file!==c.file)return fail('Read before save or wrong file')
-    this.artifact=readFileSync(path,'utf8')
-    const ids=this.artifact.split('\n').filter(s=>s.startsWith('fixture://library/')).map(s=>s.split('/').at(-1))
-    this.verified=equal(ids,this.saved)&&this.artifact===playlist(c,this.saved)
-    return {file:c.file,ids,seconds:sum(ids.map(id=>lookup(c,id))),verified:this.verified}
+    this.artifact=JSON.parse(execFileSync('python3',['mp3.py','verify',path],{input:JSON.stringify(this.saved.map(id=>lookup(c,id))),timeout:45000}))
+    this.verified=this.artifact.verified
+    return {file:c.file,ids:this.saved,seconds:this.artifact.seconds,verified:this.verified,checks:this.artifact.checks}
   }
   step(choice){
     const msg=choice?.message,calls=msg?.tool_calls
@@ -165,6 +167,7 @@ export class Workflow{
     const ids=this.saved||[]
     const checks={...grade(c,ids),dependencies:!this.errors.length,readback:!!this.verified,
       grounded:!!ids.length&&grounded(c,reply,ids,this.links),final:reason==='final'}
+    if(pass(checks))copyFileSync(join(this.workspace,c.file),c.file)
     return {...result,checks,errors:this.errors,artifact:this.artifact,
       exactTrace:equal(this.trace.map(t=>[t.name,t.args]),preferred(c)),pass:pass(checks)}
   }

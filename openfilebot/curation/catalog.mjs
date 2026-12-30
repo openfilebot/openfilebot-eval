@@ -27,7 +27,7 @@ export function catalog(split){
   const ids=order([0,1,3,5]).map(i=>tracks[i].id)
   const alt=order([0,2,4,5]).map(i=>tracks[i].id)
   const path=order([seed,a,c,e])
-  const file=dev?'discovery.m3u8':'cooldown.m3u8'
+  const file=dev?'discovery.mp3':'cooldown.mp3'
   const reply={file,ids,seconds:960,path,answer:'Saved '+file+': '+ids.map(id=>tracks.find(t=>t.id===id).title).join(' → ')+'. The '+path.join(' → ')+' connection shapes the set.'}
   return {split,names,edges,geo,tracks,prompt,brief,ids,alt,path,file,reply}
 }
@@ -54,9 +54,3 @@ export function grade(c,ids){
     arc:forward.every((t,i)=>i===0||t.energy>forward[i-1].energy)}
 }
 export const pass=checks=>Object.values(checks).every(Boolean)
-export function playlist(c,ids){
-  return ['#EXTM3U',...ids.flatMap(id=>{
-    const t=c.tracks.find(t=>t.id===id)
-    return ['#EXTINF:'+t.seconds+','+t.artist+' - '+t.title,'fixture://library/'+id]
-  })].join('\n')+'\n'
-}
