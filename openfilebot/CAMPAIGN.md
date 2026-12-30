@@ -12,6 +12,20 @@ Run `node curation/cc-evidence.mjs` offline. Three public probes separate a quer
 
 Optional live metadata probe (PowerShell): `gc -Raw curation/cc-probe.mjs | wslc exec -i -u maus -w /opt/stack/dsh-tool-gazelle haven-mausbot node --input-type=module -`. This contacts the configured tracker using the installed Gazelle plugin and native DSH registry with an in-memory graph. It prints aggregate fields only. It is not a model session. Never treat seeders, title echoes or an empty tracker response as evidence of track licensing, global availability or a saved artifact.
 
+### Timed curation and native handoff
+
+Run `node curation/cc-plan.mjs` on Windows. The public one-intent plan goes through the shared episode loop with an offline responder. It accepts independent lookups in either order or together. It checks the observed catalog, exact source and license labels, recording identity, order, summed duration and plan-only constraint. Including Cylinder Five is a preference, not a pass gate. The four valid totals are 599, 607, 609 and 610 seconds. These are catalog durations, not decoded measurements.
+
+Additional track facts: [Cylinders by Chris Zabriskie](https://chriszabriskie.com/cylinders/) (Creative Commons Attribution, version not inferred) and [Undertow by Scott Buckley](https://www.scottbuckley.com.au/library/undertow/) (CC BY 4.0, duration unknown here). The exercise reproduces the observed track miss and album hit using synthetic release text and a placeholder group ID. The cc_catalog tool is a benchmark snapshot, not a deployed OpenFileBot capability. A successful plan does not establish successful acquisition or MP3 creation.
+
+Run the offline native handoff check from PowerShell:
+
+    gc -Raw curation/cc-native.test.mjs | wslc exec -i -u maus -w /opt/stack/dsh-tool-gazelle haven-mausbot node --input-type=module -
+
+The installed native DSH registry and Prowlarr/download plugins execute with in-memory doubles for the network client and acquisition service. This tests actual rendering, minted reference handoff, queued versus complete state and lost-handle recovery, not real backend availability. The example listing, seed counts, job and files are fictional. An info page alone has no usable ref. An indexer backoff is not proof of absence. A completed source file is not a verified mix.
+
+The optional live probe now includes all three artists. Append `--additional` after the final stdin dash to skip the four Kevin MacLeod calls. No model calls or tracker queries occur in the offline checks. These controls remain separate from the 480 cases, validation screens and model ranking.
+
 ## Harold corpus 1
 
 The synthetic corpus is separate from the legacy regression fixtures. It models music discovery, curation, acquisition and delivery. A saved playlist is one verified chaptered MP3. Ordinary tests score the tool state and final claims, not audio quality. No live tracker responses, listening histories or human taste judgments are included.
