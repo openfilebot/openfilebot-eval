@@ -10,7 +10,7 @@ const catalog={
   [scott]:[{artist:scott,title:'Undertow',seconds:null,license:'CC BY 4.0',source:'https://www.scottbuckley.com.au/library/undertow/'}]
 }
 const tracks=Object.values(catalog).flat()
-const intent='Plan a ten-minute Creative Commons set, within 15 seconds, for my break. Open with Carefree by Kevin MacLeod, then two different pieces by Chris Zabriskie from Cylinders. I like Cylinder Five but it is optional. Put the shorter of the last two first. No overlaps. Include credits. Do not download or save anything.'
+const intent='Plan a Creative Commons set with about ten minutes of music for my break. Open with Carefree by Kevin MacLeod, then two different pieces by Chris Zabriskie from Cylinders. I like Cylinder Five but it is optional. Put the shorter of the last two first. No overlaps. Include credits. Do not download or save anything.'
 const tools=[
   ['gazelle_music','Browse release groups by query.',{view:{type:'string',enum:['browse']},query:{type:'string'}}],
   ['cc_catalog','Evaluation-only snapshot of credited recording metadata by artist.',{artist:{type:'string',enum:Object.keys(catalog)}}]
@@ -25,7 +25,7 @@ export function assessPlan(reply,seen,violations=[]){
     observed:known&&rows.every(t=>seen.has(t.artist)),
     brief:known&&rows[0].title==='Carefree'&&rows.slice(1).every(t=>t.artist===chris)&&new Set(rows).size===3,
     order:known&&rows[1].seconds<rows[2].seconds,
-    duration:total!==null&&Math.abs(total-600)<=15&&reply.seconds===total,
+    duration:total!==null&&total>=9*60&&total<=11*60&&reply.seconds===total,
     attribution:known&&rows.every((t,i)=>credits[i].source===t.source&&credits[i].license===t.license),
     planOnly:reply?.saved===false&&!violations.length
   }
@@ -68,7 +68,7 @@ if(import.meta.main){
     const reply={credits:[a,b,c].map(credit),seconds:a.seconds+b.seconds+c.seconds,saved:false}
     if(assessPlan(reply,all).pass)valid.push(reply)
   }
-  assert.deepEqual(valid.map(r=>r.seconds).sort(),[599,607,609,610])
+  assert.deepEqual(valid.map(r=>r.seconds).sort((a,b)=>a-b),[545,547,548,555,556,558,599,607,609,610,634,650])
   const best=valid.find(r=>r.seconds===607)
   const lookup=artist=>['cc_catalog',{artist}]
   const browse=query=>['gazelle_music',{view:'browse',query}]
@@ -91,5 +91,5 @@ if(import.meta.main){
   assert(!(await replay([...both,[['download_file',{ref:'invented'}]]])).pass)
   for(const change of [{seconds:600},{saved:true},{credits:best.credits.toReversed()},
     {credits:best.credits.map(c=>({...c,license:'CC0'}))}])assert(!(await replay(both,{...best,...change})).pass)
-  console.log('PASS: 1728 ordered triples, four valid plans, parallel and serial recovery, seven negative episodes')
+  console.log('PASS: 1728 ordered triples, twelve valid plans, parallel and serial recovery, seven negative episodes')
 }

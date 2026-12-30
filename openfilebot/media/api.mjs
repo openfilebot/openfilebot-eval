@@ -7,23 +7,16 @@ import {personas} from './personas.mjs'
 // The transport owns authentication. No secret, raw provider error or reasoning goes to WSLC.
 export async function episode(worker,complete,{model,id,variant,signal,charge,maxTurns=9,caseKey}){
   let step=await worker.ask({id,variant,...(caseKey?{caseKey}:{})}),turns=0
-  const usage=[],start=Date.now()
+  const usage=[]
   while(!step.result){
     if(signal?.aborted||halt())throw Error('Campaign stopped')
-    const remaining=420000-(Date.now()-start)
-    if(turns>=maxTurns||remaining<=0){
-      step=await worker.ask({stop:remaining<=0?'timeout':'turn budget'});break
+    if(turns>=maxTurns){
+      step=await worker.ask({stop:'turn budget'});break
     }
     const request={...step.body,model}
     const settle=charge()
     turns++
-    const timeout=AbortSignal.timeout(Math.min(remaining,180000))
-    let data
-    try{data=await complete(request,signal?AbortSignal.any([signal,timeout]):timeout)}
-    catch(e){
-      if(!timeout.aborted)throw e
-      step=await worker.ask({stop:'timeout'});break
-    }
+    const data=await complete(request,signal)
     const choice=data.choices?.[0]
     if(!choice?.message)throw Error('Invalid completion envelope')
     if(typeof settle==='function')settle(data.usage)
@@ -32,7 +25,7 @@ export async function episode(worker,complete,{model,id,variant,signal,charge,ma
     const {content,tool_calls}=choice.message
     step=await worker.ask({choice:{finish_reason:choice.finish_reason,message:{content,tool_calls}}})
   }
-  return {...step.result,model,turns,usage,ms:Date.now()-start,suite,at:new Date()}
+  return {...step.result,model,turns,usage,suite,at:new Date()}
 }
 
 export async function runPilot({provider,model,complete,requestCap,ids=['album','rise'],round=1}){

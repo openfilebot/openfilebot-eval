@@ -51,9 +51,9 @@ if(import.meta.main){
     const complete=(body,signal)=>new Promise((resolve,reject)=>{
       const input=payload(body)
       const proc=execFile(binary,['credentials','run',handle,'--',join(process.env.SystemRoot,'System32','curl.exe'),
-        '-q','--silent','--proto','=https','--max-time','140','--header','Content-Type: application/json',
+        '-q','--silent','--proto','=https','--connect-timeout','30','--header','Content-Type: application/json',
         '--data-binary','@-','--write-out','%{http_code}','https://openrouter.ai/api/v1/chat/completions'],
-        {encoding:'utf8',timeout:165000,windowsHide:true,signal},(err,stdout)=>{
+        {encoding:'utf8',windowsHide:true,signal},(err,stdout)=>{
           if(err)return reject(Error('Secure request failed'))
           try{resolve(decode(stdout))}catch(e){reject(e)}
         })

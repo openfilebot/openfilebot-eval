@@ -111,7 +111,7 @@ export function evidence(r){
   if(r.pass&&Number.isInteger(r.turns)&&r.turns>0){
     const usage=r.usage??[]
     const complete=usage.length===r.turns&&usage.every(u=>Number.isSafeInteger(u?.total_tokens)&&u.total_tokens>=0)
-    out.efficiency={turns:r.turns,calls:trace.length,ms:r.ms??null,
+    out.efficiency={turns:r.turns,calls:trace.length,
       tokens:complete?usage.reduce((n,u)=>n+u.total_tokens,0):null}
   }
   return out

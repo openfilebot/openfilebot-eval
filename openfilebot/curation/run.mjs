@@ -168,6 +168,8 @@ if(import.meta.main){
     assert.equal(success.autonomy.mean,1)
     assert.equal(success.adaptability.mean,null)
     assert.equal(success.efficiency.cases.workflow.calls,17)
+    assert(!('ms' in replay))
+    assert.deepEqual(report([{...replay,ms:9999999}]).dimensions,success)
     assert.equal(success.efficiency.cases.workflow.tokens,null)
     assert(requests+stages.length-1<=36)
     console.log('PASS: one-intent serial replay;',requests,'workflow requests +',stages.length-1,'unit requests')

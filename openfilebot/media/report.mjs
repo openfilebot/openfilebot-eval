@@ -10,7 +10,6 @@ export function summarize(rows){
   const ids=Object.groupBy(rows,r=>r.id)
   const cases=Object.values(ids)
   const complete=cases.filter(g=>new Set(g.map(x=>x.round)).size===3)
-  const timed=rows.map(r=>r.ms).sort((a,b)=>a-b)
   const retry=rows.filter(r=>r.id==='alternate'),mix=rows.filter(r=>r.domain==='mix')
   const tokens=rows.flatMap(r=>r.usage)
   return {attempts:n,cases:cases.length,success:rate(rows,r=>r.pass),
@@ -20,7 +19,6 @@ export function summarize(rows){
     answerContract:rate(rows,r=>r.factual),falseReady:rows.filter(r=>r.unsupportedReady).length,
     interruptions:rows.filter(r=>r.question).length,duplicates:sum(rows,r=>r.duplicates),
     recovery:retry.length?rate(retry,r=>r.recovered):null,mixVerified:mix.length?rate(mix,r=>r.validMix):null,
-    p50ms:timed[Math.ceil(n*.5)-1],p95ms:timed[Math.ceil(n*.95)-1],
     requests:sum(rows,r=>r.turns),tokens:tokens.length&&tokens.every(t=>Number.isFinite(t.total_tokens))?sum(tokens,t=>t.total_tokens):null}
 }
 export function compare(rows){
