@@ -23,8 +23,8 @@ export function prepare(){
   for(const f of files)cmd('cp','media/'+f,container+':'+tmp+'/')
   log(suite,cmd('exec','-w',tmp,container,'node','worker.mjs','--test'))
 }
-export function bridge(script='worker.mjs'){
-  const child=spawn('wslc.exe',['exec','-i','-w',tmp,container,'node',script],{stdio:['pipe','pipe','inherit']})
+export function bridge(script='worker.mjs',workdir=tmp){
+  const child=spawn('wslc.exe',['exec','-i','-w',workdir,container,'node',script],{stdio:['pipe','pipe','inherit']})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   child.stdin.on('error',()=>{})
   return {end:()=>child.stdin.end(),async ask(input){

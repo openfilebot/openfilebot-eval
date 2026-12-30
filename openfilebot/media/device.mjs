@@ -1,7 +1,7 @@
 import {existsSync} from 'node:fs'
 import {join,isAbsolute} from 'node:path'
 import {execFile} from 'node:child_process'
-import {runPilot} from './api.mjs'
+import {runHarold} from '../curation/run.mjs'
 
 const model='tencent/hy4.1-flash'
 export function helper(){
@@ -46,6 +46,6 @@ if(import.meta.main){
       proc.stdin.on('error',()=>reject(Error('Request input failed')))
       proc.stdin.end(input)
     })
-    await runPilot({provider:'openrouter',model,requestCap:36,complete})
+    await runHarold({model,complete})
   }
 }

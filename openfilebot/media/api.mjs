@@ -5,13 +5,13 @@ import {gold} from './gold.mjs'
 import {personas} from './personas.mjs'
 
 // The transport owns authentication. No secret, raw provider error or reasoning goes to WSLC.
-export async function episode(worker,complete,{model,id,variant,signal,charge}){
+export async function episode(worker,complete,{model,id,variant,signal,charge,maxTurns=9}){
   let step=await worker.ask({id,variant}),turns=0
   const usage=[],start=Date.now()
   while(!step.result){
     if(signal?.aborted||halt())throw Error('Campaign stopped')
     const remaining=420000-(Date.now()-start)
-    if(turns>=9||remaining<=0){
+    if(turns>=maxTurns||remaining<=0){
       step=await worker.ask({stop:remaining<=0?'timeout':'turn budget'});break
     }
     const request={...step.body,model}

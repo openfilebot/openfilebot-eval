@@ -1,5 +1,15 @@
 # OpenFileBot | autonomous media evaluation
 
+## Active scope: Harold only
+
+Run `node curation/run.mjs` for offline WSLC controls. The active device entrypoint now runs one Harold curation episode followed by 17 independent development checks. It does not invoke the older neutral, other-persona or audio-rendering pilots. Each isolated check gets fresh context and trusted inputs, not the end-to-end model's earlier mistakes. The dev and holdout fixtures use separate catalogs but share task structure; they do not establish generalization to unseen workflow families.
+
+The one-intent workflow ends at verified playlist **selection and ordering**, not listening or distribution. Its M3U8 uses fixture URIs. Gazelle, Geo and Orpheus responses are simulations. playlist_create and playlist_read are evaluator operations, not verified production plugins. The required three-link bridge, 30-second duration tolerance, and strictly monotonic energy are test-specific policies, not universal production rules. Exact call order is a diagnostic. Independent queries may run together, but their results cannot justify another call in the same batch.
+
+Source contracts in the sibling OpenFileBot checkout: docker/profile.patch.yml (named acquisition and exactly-once), playbooks/music/bot.md (discovery and first delivery), playbooks/music/skills/acquisition/SKILL.md (source selection and stall handling), playbooks/music/skills/chaptering/SKILL.md, and playbooks/music/skills/release-gating/SKILL.md. A specific album starts with Prowlarr; discovery needs a candidate graph; search-only must not acquire. Delivery needs acquisition and verification, and a gated release requires chapter and artwork checks, gate and treasury checks, seal, pin, catalog and byte-identical trial decryption before announcement. These later release checks are isolated probes, not end-to-end production coverage.
+
+## Archived broader evaluation
+
 Device only. No Cloud relay. Run `node media/device.mjs --check` to check for the bundled Windows credential helper without using the network. If absent, keep testing offline. Only a current approved vault handle for OpenRouter may be supplied to the device runner; never pass a raw key. The pilot pins tencent/hy4.1-flash and a cumulative limit of 36 requests.
 
 Development is single-provider, single-model once authorized. Local inference is paused; do not reactivate the legacy sweep. The offline worker and WSLC controls require neither an API key nor an LLM. A control pass measures the grader, never the candidate.
