@@ -1,5 +1,7 @@
 # OpenFileBot | autonomous media evaluation
 
+Device only. No Cloud relay. Run `node media/device.mjs --check` to check for the bundled Windows credential helper without using the network. If absent, keep testing offline. Only a current approved vault handle for OpenRouter may be supplied to the device runner; never pass a raw key. The pilot pins tencent/hy4.1-flash and a cumulative limit of 36 requests.
+
 Development is single-provider, single-model once authorized. Local inference is paused; do not reactivate the legacy sweep. The offline worker and WSLC controls require neither an API key nor an LLM. A control pass measures the grader, never the candidate.
 
 ## Goal
