@@ -24,6 +24,12 @@ for(const split of ['dev','holdout']){
   const c=catalog(split)
   const steps=preferred(c)
   const good=replay(c,steps,c.reply)
+  for(const args of [{url:'https://fixture.invalid/track.mp3'},{magnet:'fixture'},
+    {downloadUrl:'https://fixture.invalid/'},{ref:'foreign'},{ref:steps[11][1].ref,url:'https://fixture.invalid/'}]){
+    const rejected=replay(c,[...steps.slice(0,11),['download_file',args]],c.reply)
+    assert.equal(rejected.progress.acquired,0)
+    assert(rejected.trace.at(-1).result.error)
+  }
   const rated=evidence(good)
   for(const key of ['intent','planning','reasoning','creativity','toolProficiency','context','grounding','autonomy'])assert.equal(rated[key].score,1,key)
   const fabricated=evidence(replay(c,[],c.reply))

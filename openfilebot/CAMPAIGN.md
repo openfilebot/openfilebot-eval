@@ -2,6 +2,8 @@
 
 ## Active scope: Harold only
 
+**Acquisition policy:** All audio, including Creative Commons examples, must come from the configured private Orpheus tracker via Prowlarr. Public pages can document credits and licensing, never supply media. Only accept a current reference from the selected tracker. A miss or rate limit does not authorize a public fallback. Live calibration is read-only until the tracker handoff is verified.
+
 Initialize each new suite once with `node curation/run.mjs --setup`. This installs lockfile-pinned DSH tools 0.4.1-alpha.1 in the isolated WSLC suite directory using npm, with lifecycle scripts disabled. It does not install a global CLI, change the bot profile or contact a model. Repeat setup after the container is recreated. Ordinary controls use the installed package offline. The suite hash includes the lockfile, and the worker records the actual tools version. This checks schema validation, not the whole DSH agent loop. Older non-Harold runners keep their historical runtime pins.
 
 Run `node curation/run.mjs` for offline WSLC controls. The active device entrypoint defaults to adaptive Harold screening. It does not invoke the older neutral, other-persona or audio-rendering pilots. Each isolated check gets fresh context and trusted inputs, not the end-to-end model's earlier mistakes. The legacy dev and holdout regression fixtures use separate catalogs but share task structure; they do not establish generalization to unseen workflow families.
@@ -37,9 +39,8 @@ Use only on the configured device. Run the following from PowerShell with one or
 | prowlarr | Native indexer list confirmed Orpheus music search. Cylinders returned one seeded result with a ref. Carefree returned none. | No tracker ref submitted. A ref is not proof of the recording, license or completed acquisition. |
 | graph | Live Gazelle graph, connection and multi-seed calls returned responses across attempts. Also observed a 429. | A response does not prove any particular path. Graph views return summaries and ranked recommendations, not the simulator's full edge list. |
 | relay | Anonymous Geo spaces and search returned structured text with IDs. | No verified artist identity, hydrated entity or inferred relation. No payment or contribution. |
-| audio | Native download_file, download_status and list_downloads with direct artist-hosted MP3s in an isolated temporary directory. Scripted FFmpeg, Mutagen and FFprobe confirmed chapter boundaries at 0, 205140 and 330214 ms, ordered CTOC, test artwork, decoded length and one audio sample per track in order. | Not an LLM session, real cover retrieval, lossless acquisition or a listening-quality assessment. The directory is removed on exit. |
 
-Audio sources: [Carefree](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3) and [Monkeys Spinning Monkeys](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Monkeys%20Spinning%20Monkeys.mp3) by Kevin MacLeod, [Incompetech licensing](https://incompetech.com/music/royalty-free/licenses/), [credit instructions](https://incompetech.com/music/royalty-free/faq.html). Direct website files are concatenated and re-encoded locally. Do not substitute rounded catalog lengths for decoded boundaries. The fixture tools assemble_mp3 and verify_mp3 stand in for a multi-command pipeline.
+The earlier direct-site audio experiment is excluded from acquisition and end-to-end evidence. It verified only local processing. Its download code has been removed. The fixture tools assemble_mp3 and verify_mp3 stand in for a multi-command pipeline.
 
 Still untested live: tracker-to-torrent handoff, stall and retry, alternate stream acquisition, real artwork selection, long mixes, agent-directed orchestration and post-save publication or payment. Do not run funding, sealing, upload, catalog writes or publication as part of these probes.
 
