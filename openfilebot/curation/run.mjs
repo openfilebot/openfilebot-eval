@@ -6,10 +6,11 @@ import {catalog} from './catalog.mjs'
 import {segments,limits,compareLevels} from './segments.mjs'
 import {ladder,ladderPlan,ladderReport} from './ladder.mjs'
 import {dimensions} from './dimensions.mjs'
+import {allCases,cost,reserve,screen} from './adaptive.mjs'
 import assert from 'node:assert/strict'
 import {bridge,save,halt} from '../week.mjs'
 const files=['catalog.mjs','workflow.mjs','segments.mjs','ladder.mjs','ladder.test.mjs','dimensions.mjs','test.mjs','worker.mjs','mp3.py','package.json','package-lock.json']
-const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
+const suite=createHash('sha256').update([...files.map(f=>'curation/'+f),'curation/adaptive.mjs','curation/run.mjs','media/api.mjs','media/device.mjs'].map(f=>readFileSync(f,'utf8').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
 const container='haven-mausbot',tmp='/tmp/harold-'+suite
 const cmd=(...args)=>execFileSync('wslc.exe',args,{encoding:'utf8',timeout:60000}).trim()
 function prepare(integration=false,setup=false){
@@ -36,9 +37,10 @@ function report(rows){
       stages:Object.fromEntries(isolated.map(r=>[r.id,{pass:r.pass,reason:r.reason,...r.diagnostics}]))},
     untested:[...stages,...segments,...Object.keys(ladder)].filter(id=>!rows.some(r=>r.id===id))}
 }
-export async function runHarold({model,complete,segmentsOnly=false,ladderKey}){
+export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mode=segmentsOnly||ladderKey!==undefined?'pilot':'adaptive'}){
   if(model!=='tencent/hy4.1-flash'||halt())throw Error('Pilot unavailable')
-  if(segmentsOnly&&ladderKey!==undefined)throw Error('Choose one pilot mode')
+  if(!['adaptive','exhaustive','pilot'].includes(mode)||(segmentsOnly&&ladderKey!==undefined)||
+    (mode!=='pilot'&&(segmentsOnly||ladderKey!==undefined)))throw Error('Choose one pilot mode')
   const plan=ladderKey!==undefined?ladderPlan(ladderKey):segmentsOnly?segments:stages
   const out='results/harold-'+suite
   mkdirSync(out,{recursive:true})
@@ -48,19 +50,41 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey}){
   try{
     prepare()
     const budget=existsSync(ledger)?JSON.parse(readFileSync(ledger)):{used:0,limit:36}
+    if(budget.limit!==36||!Number.isSafeInteger(budget.used)||budget.used<0||budget.used>36)throw Error('Invalid request ledger')
     const charge=()=>{
-      if(budget.limit!==36||!Number.isSafeInteger(budget.used)||budget.used<0||budget.used>=36||halt())throw Error('Stopped or exhausted pilot budget')
-      budget.used++;save(ledger,budget)
+      if(halt())throw Error('Campaign stopped')
+      return reserve(budget,mode==='adaptive',b=>save(ledger,b))
     }
     worker=bridge('worker.mjs',tmp)
-    const rows=[...stages,...segments,...Object.keys(ladder)].map(id=>out+'/'+id+'.json').filter(p=>existsSync(p)).map(p=>JSON.parse(readFileSync(p)))
+    const rows=allCases.filter(id=>existsSync(out+'/'+id+'.json')).map(id=>{
+      const r=JSON.parse(readFileSync(out+'/'+id+'.json'))
+      if(r.id!==id||r.suite!==suite||r.model!==model||r.split!=='dev'||r.provider!=='openrouter'||r.variant!=='Harold')throw Error('Checkpoint identity mismatch')
+      return r
+    })
+    const execute=async(id,maxTurns)=>{
+      const r=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns})
+      if(r.reason==='timeout')throw Error('Timed out; unscored')
+      return {...r,suite,provider:'openrouter'}
+    }
+    const path=out+'/screening.json'
+    const incompatible=existsSync(path)&&JSON.parse(readFileSync(path)).status==='incompatible'
+    if(incompatible)throw Error('Candidate previously reported incompatible tool support')
+    if(mode!=='pilot'){
+      const result=await screen({rows,mode,budget,execute,
+        saveCase:r=>save(out+'/'+r.id+'.json',r),
+        checkpoint:state=>{
+          save(path,{suite,model,...state})
+          if(rows.length)save(out+'/scorecard.json',{...report(rows),screening:state})
+        }})
+      console.log(mode,result.status,'tested',rows.length,'skipped',result.skipped.length,'deferred',result.pending.length)
+      return result
+    }
     const pending=plan.filter(id=>!rows.some(r=>r.id===id))
-    const cost=id=>id==='workflow'?18:ladder[id]?.turns??limits[id]??1
     if(pending.reduce((n,id)=>n+cost(id),0)>budget.limit-budget.used)throw Error('Insufficient shared budget for pending cases')
     for(const id of pending){
       const path=out+'/'+id+'.json'
-      const result=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns:cost(id)})
-      save(path,{...result,suite,provider:'openrouter'})
+      const result=await execute(id,cost(id))
+      save(path,result)
       console.log(id,result.pass,result.turns)
       rows.push(JSON.parse(readFileSync(path)))
       save(out+'/scorecard.json',report(rows))
@@ -68,9 +92,31 @@ export async function runHarold({model,complete,segmentsOnly=false,ladderKey}){
   }finally{worker?.end();unlinkSync(lock)}
 }
 if(import.meta.main){
+  await import('./adaptive.test.mjs')
   prepare(process.argv.includes('--integration'),process.argv.includes('--setup'))
   const worker=bridge('worker.mjs',tmp)
   try{
+    const scratch={limit:36,used:0},completed=[],checkpoints=[]
+    let actualRequests=0
+    const simulate=rows=>screen({mode:'adaptive',rows,budget:scratch,
+      execute:(id,maxTurns)=>episode(worker,async()=>{
+        actualRequests++
+        return {choices:[{finish_reason:'stop',message:{content:'{}'}}],usage:{completion_tokens:2}}
+      },{model:'offline-control',id,maxTurns,variant:'Harold',charge:()=>reserve(scratch,true,()=>{})}),
+      saveCase:r=>completed.push(JSON.stringify(r)),checkpoint:s=>checkpoints.push(JSON.stringify(s))})
+    const stopped=await simulate([])
+    assert.equal(stopped.status,'eliminated')
+    assert.equal(actualRequests,14)
+    assert.equal(scratch.used,14)
+    assert.equal(scratch.outputUsed,28)
+    const restored=completed.map(s=>JSON.parse(s))
+    const resumed=await simulate([...restored])
+    assert.deepEqual(stopped,resumed)
+    assert.equal(actualRequests,14)
+    assert.equal(report(restored).untested.length,25)
+    assert.equal(report(restored).autonomous,null)
+    assert.equal(JSON.parse(checkpoints.at(-1)).skipped.length,25)
+    console.log('PASS: WSLC adaptive all-empty candidate: 14 mock requests, 25 skipped cases, zero redispatches on resume')
     const c=catalog('dev')
     const tracks=c.ids.map(id=>c.tracks.find(t=>t.id===id))
     const actions=[

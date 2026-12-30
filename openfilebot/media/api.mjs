@@ -15,7 +15,7 @@ export async function episode(worker,complete,{model,id,variant,signal,charge,ma
       step=await worker.ask({stop:remaining<=0?'timeout':'turn budget'});break
     }
     const request={...step.body,model}
-    charge()
+    const settle=charge()
     turns++
     const timeout=AbortSignal.timeout(Math.min(remaining,180000))
     let data
@@ -26,6 +26,7 @@ export async function episode(worker,complete,{model,id,variant,signal,charge,ma
     }
     const choice=data.choices?.[0]
     if(!choice?.message)throw Error('Invalid completion envelope')
+    if(typeof settle==='function')settle(data.usage)
     const {prompt_tokens,completion_tokens,total_tokens}=data.usage||{}
     usage.push({prompt_tokens,completion_tokens,total_tokens})
     const {content,tool_calls}=choice.message

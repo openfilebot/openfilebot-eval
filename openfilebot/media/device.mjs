@@ -18,7 +18,13 @@ export function payload(body){
 }
 export function decode(raw){
   const status=Number(raw.slice(-3))
-  if(status!==200)throw Error('OpenRouter HTTP '+status)
+  if(status!==200){
+    let code
+    try{code=JSON.parse(raw.slice(0,-3))?.error?.code}catch{}
+    if([400,422].includes(status)&&['unsupported_tools','tool_use_not_supported'].includes(code))
+      throw Object.assign(Error('Provider explicitly rejects tool use'),{code:'UNSUPPORTED_TOOLS'})
+    throw Error('OpenRouter HTTP '+status)
+  }
   let data
   try{data=JSON.parse(raw.slice(0,-3))}catch{throw Error('Invalid response')}
   const first=data.choices?.[0]
@@ -27,6 +33,14 @@ export function decode(raw){
   const {prompt_tokens,completion_tokens,total_tokens}=data.usage||{}
   return {choices:[{finish_reason:first.finish_reason,message:{content,tool_calls}}],
     usage:{prompt_tokens,completion_tokens,total_tokens}}
+}
+export function pilotOptions(options){
+  if(options.length>1)throw Error('Choose one pilot mode')
+  const opt=options[0]??'--adaptive'
+  if(['--adaptive','--exhaustive','--pilot'].includes(opt))return {mode:opt.slice(2)}
+  if(opt==='--segments')return {mode:'pilot',segmentsOnly:true}
+  if(/^--ladder=(discover|curate|replace|deliver|[1-4])$/.test(opt))return {mode:'pilot',ladderKey:opt.slice(9)}
+  throw Error('Invalid pilot option')
 }
 if(import.meta.main){
   const binary=helper()
@@ -46,8 +60,6 @@ if(import.meta.main){
       proc.stdin.on('error',()=>reject(Error('Request input failed')))
       proc.stdin.end(input)
     })
-    const options=process.argv.slice(3)
-    if(options.length>1||options.some(x=>x!=='--segments'&&!x.startsWith('--ladder=')))throw Error('Invalid pilot option')
-    await runHarold({model,complete,segmentsOnly:options.includes('--segments'),ladderKey:options.find(x=>x.startsWith('--ladder='))?.slice(9)})
+    await runHarold({model,complete,...pilotOptions(process.argv.slice(3))})
   }
 }

@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
-import {payload,decode} from './device.mjs'
+import {payload,decode,pilotOptions} from './device.mjs'
+assert.deepEqual(pilotOptions([]),{mode:'adaptive'})
+assert.equal(pilotOptions(['--exhaustive']).mode,'exhaustive')
+assert.equal(pilotOptions(['--ladder=curate']).ladderKey,'curate')
+assert.throws(()=>pilotOptions(['--adaptive','--segments']))
+assert.throws(()=>pilotOptions(['--bad']))
+assert.throws(()=>decode('{"error":{"code":"unsupported_tools"}}400'),{code:'UNSUPPORTED_TOOLS'})
+assert.throws(()=>decode('{"error":{"code":"unsupported_tools"}}429'),/HTTP 429/)
 const body={model:'tencent/hy4.1-flash',max_tokens:384,stream:false,messages:[{role:'user',content:'fixture'}]}
 assert.deepEqual(JSON.parse(payload({...body,gold:'excluded'})),body)
 assert.throws(()=>payload({...body,model:'other'}))
