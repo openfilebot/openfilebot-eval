@@ -7,7 +7,7 @@ function batch(w,steps){
     type:'function',id:'call'+(++seq),function:{name,arguments:JSON.stringify(args)}}))}})
 }
 function replay(c,steps,reply,parallel=false){
-  const w=new Workflow(c.split)
+  const w=new Workflow(c.split,'workflow',process.argv.includes('--integration')&&steps.length===17&&!parallel)
   try{
     assert.equal(w.messages.length,2)
     assert.equal(w.messages[1].content,c.prompt)
@@ -23,7 +23,9 @@ for(const split of ['dev','holdout']){
   const steps=preferred(c)
   const good=replay(c,steps,c.reply)
   assert(good.pass&&good.exactTrace,JSON.stringify(good.checks))
-  assert(good.artifact.verified&&good.artifact.checks.decodedOrder&&good.artifact.chapters.length===4)
+  assert(good.artifact.verified&&good.artifact.chapters.length===4)
+  if(process.argv.includes('--integration'))assert(good.artifact.checks.decodedOrder)
+  else assert(good.artifact.simulated)
   console.log(c.file,good.artifact.checks)
   assert(!replay(c,steps,c.reply,true).pass)
   for(let i=1;i<steps.length;i++)assert(!replay(c,steps.filter((_,j)=>j!==i),c.reply).pass,'missing '+i)
@@ -33,11 +35,19 @@ for(const split of ['dev','holdout']){
   alt[3][1].artist=b;alt[4][1].artist=d
   const tracks=c.alt.map(id=>c.tracks.find(t=>t.id===id))
   for(const [i,t] of tracks.entries())alt[i+6][1].query=t.release
+  for(const [i,t] of tracks.entries())alt[i+10][1].ref='src_'+t.id
   alt.at(-2)[1].ids=c.alt
   const path=[seed,b,d,e]
   if(split==='holdout')path.reverse()
   const result=replay(c,alt,{...c.reply,ids:c.alt,path,answer:'Saved '+tracks.map(t=>t.title).join(', ')})
   assert(result.pass&&!result.exactTrace,JSON.stringify(result))
+  const damaged=new Workflow(split)
+  try{
+    for(const s of steps.slice(0,-1))batch(damaged,[s])
+    damaged.manifest.chapters[1].startMs++
+    batch(damaged,[steps.at(-1)])
+    assert(!damaged.finish(c.reply,'final').pass)
+  }finally{damaged.close()}
   const mismatch=new Workflow(split,'answer')
   try{
     assert(!mismatch.finish({...c.reply,seconds:100},'final').pass)

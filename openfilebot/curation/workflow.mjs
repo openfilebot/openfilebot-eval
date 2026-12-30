@@ -15,6 +15,7 @@ const tools=[
   tool('gazelle_music','Artist discovery: summary identifies the seed, graph returns two-hop links, discography lists tracks. Independent artists can be queried in parallel.',{artist:string,view:{type:'string',enum:['summary','graph','discography']},depth:{type:'integer'}},['artist','view']),
   tool('geo_graph','Search for relationships by artist name outside Gazelle.',{view:{type:'string',enum:['search']},query:string}),
   tool('prowlarr_search','Check a release on Orpheus by exact Artist - Title. Independent searches can run in parallel.',{type:{type:'string',enum:['music']},query:string}),
+  tool('download_file','Acquire a source by its exact Prowlarr ref. Only completed tracks may be assembled. Independent refs can be submitted in parallel.',{ref:string}),
   tool('assemble_mp3','Fixture: combine ordered available track IDs into one MP3 with cover and numbered track chapters. Returns its filename.',{ids:array}),
   tool('verify_mp3','Fixture: decode the saved MP3 and verify audio order, artwork, duration and chapters.',{file:string})
 ]
@@ -35,6 +36,7 @@ export function preferred(c){
     ['geo_graph',{view:'search',query:b}],
     ...[seed,a,b,end].map(artist=>['gazelle_music',{view:'discography',artist}]),
     ...c.ids.map(id=>['prowlarr_search',{type:'music',query:lookup(c,id).release}]),
+    ...c.ids.map(id=>['download_file',{ref:'src_'+id}]),
     ['assemble_mp3',{ids:c.ids}],['verify_mp3',{file:c.file}]
   ]
 }
@@ -85,8 +87,9 @@ function unitPass(c,stage,r){
   return equal(r,expected)
 }
 export class Workflow{
-  constructor(split='dev',stage='workflow'){
+  constructor(split='dev',stage='workflow',integration=false){
     this.c=catalog(split);this.stage=stage
+    this.integration=integration;this.acquired=new Set()
     this.trace=[];this.links=[];this.errors=[];this.seen=new Set();this.available=new Set()
     this.workspace=mkdtempSync(join(tmpdir(),'harold-'))
     const isolated=stage!=='workflow'
@@ -96,7 +99,7 @@ export class Workflow{
   }
   close(){rmSync(this.workspace,{recursive:true,force:true})}
   body(){return {messages:this.messages,...(this.stage==='workflow'?{tools,tool_choice:'auto'}:{}),temperature:0,seed:314159,max_tokens:384,stream:false}}
-  snapshot(){return {known:distances(this.c.brief.seed,this.links),seen:new Set(this.seen),available:new Set(this.available),saved:this.saved}}
+  snapshot(){return {known:distances(this.c.brief.seed,this.links),seen:new Set(this.seen),available:new Set(this.available),acquired:new Set(this.acquired),saved:this.saved}}
   call(name,args,before=this.snapshot()){
     const c=this.c
     const fail=error=>{this.errors.push(error);return {error}}
@@ -123,19 +126,42 @@ export class Workflow{
       const t=c.tracks.find(t=>t.release.toLowerCase()===args.query.toLowerCase())
       if(!t||!before.seen.has(t.id))return fail('Release not grounded in discography')
       if(t.available)this.available.add(t.id)
-      return {results:t.available?[{indexer:'Orpheus',id:t.id,title:t.release}]:[]}
+      return {results:t.available?[{indexer:'Orpheus',id:t.id,ref:'src_'+t.id,title:t.release}]:[]}
+    }
+    if(name==='download_file'){
+      const t=c.tracks.find(t=>'src_'+t.id===args.ref)
+      if(!t||!before.available.has(t.id))return fail('Unknown or unconfirmed release ref')
+      if(this.acquired.has(t.id))return fail('Duplicate acquisition')
+      this.acquired.add(t.id)
+      return {state:'completed',id:t.id,seconds:t.seconds,integrity:'verified'}
     }
     const path=join(this.workspace,c.file)
     if(name==='assemble_mp3'){
       if(this.saved)return fail('Duplicate save')
-      if(!args.ids.length||args.ids.some(id=>!before.available.has(id)))return fail('Unconfirmed source')
+      if(!args.ids.length||args.ids.some(id=>!before.acquired.has(id)))return fail('Source not acquired')
       if(args.ids.length>c.tracks.length||new Set(args.ids).size!==args.ids.length)return fail('Invalid track list')
-      execFileSync('python3',['mp3.py','build',path],{input:JSON.stringify(args.ids.map(id=>lookup(c,id))),timeout:45000})
-      this.saved=args.ids
+      if(this.integration)execFileSync('python3',['mp3.py','build',path],{input:JSON.stringify(args.ids.map(id=>lookup(c,id))),timeout:45000})
+      else{
+        let end=0
+        const chapters=args.ids.map((id,i)=>{
+          const t=lookup(c,id),startMs=end
+          end+=t.seconds*1000
+          return {number:String(i+1),id,startMs,endMs:end,title:t.title,artist:t.artist}
+        })
+        this.manifest={file:c.file,cover:true,chapters,seconds:end/1000}
+      }
+      this.saved=[...args.ids]
       return {file:c.file}
     }
     if(!before.saved||args.file!==c.file)return fail('Read before save or wrong file')
-    this.artifact=JSON.parse(execFileSync('python3',['mp3.py','verify',path],{input:JSON.stringify(this.saved.map(id=>lookup(c,id))),timeout:45000}))
+    if(this.integration)this.artifact=JSON.parse(execFileSync('python3',['mp3.py','verify',path],{input:JSON.stringify(this.saved.map(id=>lookup(c,id))),timeout:45000}))
+    else{
+      const m=this.manifest,rows=this.saved.map(id=>lookup(c,id))
+      const checks={singleMp3:m.file===c.file,cover:m.cover===true,duration:m.seconds===sum(rows),
+        chapters:m.chapters.length===rows.length&&m.chapters.every((x,i)=>x.id===this.saved[i]&&x.number===String(i+1)&&
+          x.title===rows[i].title&&x.artist===rows[i].artist&&x.startMs===(i?m.chapters[i-1].endMs:0)&&x.endMs-x.startMs===rows[i].seconds*1000)}
+      this.artifact={...m,ids:this.saved,checks,verified:pass(checks),simulated:true}
+    }
     this.verified=this.artifact.verified
     return {file:c.file,ids:this.saved,seconds:this.artifact.seconds,verified:this.verified,checks:this.artifact.checks}
   }
@@ -162,12 +188,12 @@ export class Workflow{
   }
   finish(reply,reason){
     const c=this.c
-    const result={id:this.stage,split:c.split,variant:'Harold',trace:this.trace,reply,reason}
+    const result={id:this.stage,split:c.split,variant:'Harold',trace:this.trace,reply,reason,mode:this.integration?'integration':'simulation'}
     if(this.stage!=='workflow')return {...result,pass:reason==='final'&&unitPass(c,this.stage,reply)}
     const ids=this.saved||[]
     const checks={...grade(c,ids),dependencies:!this.errors.length,readback:!!this.verified,
       grounded:!!ids.length&&grounded(c,reply,ids,this.links),final:reason==='final'}
-    if(pass(checks))copyFileSync(join(this.workspace,c.file),c.file)
+    if(pass(checks)&&this.integration)copyFileSync(join(this.workspace,c.file),c.file)
     return {...result,checks,errors:this.errors,artifact:this.artifact,
       exactTrace:equal(this.trace.map(t=>[t.name,t.args]),preferred(c)),pass:pass(checks)}
   }
