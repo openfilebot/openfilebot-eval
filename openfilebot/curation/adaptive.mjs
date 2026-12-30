@@ -14,7 +14,7 @@ const panels=Object.fromEntries(segments.map(f=>[f,[...basics[f],...ladderPlan(f
 const rounds=Array.from({length:7},(_,i)=>segments.map(f=>panels[f][i]))
 export const allCases=['intent',...rounds.flat(),...Object.values(extra).flat(),...segments,'workflow']
 export const cost=id=>id==='workflow'?18:ladder[id]?.turns??limits[id]??1
-export const policy={version:2,looks:[3,5,6,7],floor:0.86,alpha:0.05,probeLimit:1}
+export const policy={version:3,looks:[3,5,6,7],floor:0.86,alpha:0.05,probeLimit:1}
 
 // Exact one-sided binomial upper limit. Bonferroni over four families x four
 // prespecified looks. A screening heuristic on correlated, non-IID fixtures.
@@ -64,7 +64,9 @@ export function decide(rows,{mode='adaptive',incompatible=false}){
   const stopped=segments.filter(f=>groups[f].status==='eliminated')
   const skipped=new Set(stopped.flatMap(f=>[...panels[f],...extra[f],f,'workflow']).filter(id=>!done.has(id)))
   const pending=allCases.filter(id=>!done.has(id))
-  const state={mode,policy,groups,
+  const listener=done.get('workflow')
+  const state={mode,policy,groups,autonomy:listener?(listener.pass?'passed':'failed'):
+    skipped.has('workflow')?'screened-out':'untested',
     tested:done.size,skipped:[...skipped],pending:pending.filter(id=>!skipped.has(id)),next:null}
   if(incompatible)return {...state,status:'incompatible'}
   if(!pending.length)return {...state,status:'complete'}
@@ -73,6 +75,10 @@ export function decide(rows,{mode='adaptive',incompatible=false}){
   // Prioritize the cheapest screening round first. Never jump over a missing
   // prerequisite within a family just because a later case would fit.
   if(!done.has('intent'))return pick('intent','screen')
+  // The listener starts in a fresh episode, with no previous probe messages.
+  // It is an observation, never a gate for the independent diagnostics.
+  if(!listener&&!stopped.length&&rounds.slice(0,3).flat().every(id=>done.has(id)))
+    return pick('workflow','listener')
   for(const batch of rounds){
     const eligible=batch.filter((id,i)=>!done.has(id)&&!skipped.has(id)&&
       panels[segments[i]].slice(0,panels[segments[i]].indexOf(id)).every(k=>done.has(k)))
@@ -92,8 +98,6 @@ export function decide(rows,{mode='adaptive',incompatible=false}){
     if(id)return pick(id,'diagnostic')
     if(!id&&!done.has(f))return pick(f,'segment')
   }
-  if(!stopped.length&&segments.every(f=>done.has(f)&&groups[f].status==='complete')&&
-      !done.has('workflow'))return pick('workflow','final')
   return {...state,status:stopped.length===segments.length?'eliminated':'specialist'}
 }
 

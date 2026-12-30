@@ -141,7 +141,7 @@ for(const split of ['dev','holdout']){
       if(stage==='traversal'){
         const partial=w.finish({artists:expected.artists.slice(0,1)},'final')
         assert(!partial.pass)
-        assert.deepEqual(partial.diagnostics,{precision:1,recall:0.5,f1:2/3})
+        assert.deepEqual(partial.diagnostics,{hits:1,predictedCount:1,expectedCount:2,precision:1,recall:0.5,f1:2/3})
       }
       if(stage==='bridge'){
         const wrong=[seed,b,c.names[1],c.names[3]]

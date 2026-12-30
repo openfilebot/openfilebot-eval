@@ -99,7 +99,8 @@ function diagnostics(c,stage,r){
     const key=Object.keys(expected)[0],gold=expected[key]
     const predicted=Array.isArray(r?.[key])?r[key]:[]
     const hits=gold.filter(x=>predicted.includes(x)).length
-    return {precision:hits/(predicted.length||1),recall:hits/gold.length,f1:2*hits/(gold.length+predicted.length)}
+    return {hits,predictedCount:predicted.length,expectedCount:gold.length,
+      precision:hits/(predicted.length||1),recall:hits/gold.length,f1:2*hits/(gold.length+predicted.length)}
   }
   if(stage==='selection'||stage==='sequence'){
     const ids=Array.isArray(r?.ids)?r.ids:[]

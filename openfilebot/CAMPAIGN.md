@@ -75,7 +75,9 @@ The locked 60 non-development set cases yield macro F1 of 0.106 for positions co
 
 Use `node curation/adaptive.test.mjs` for pure simulated scheduling tests without a provider. The WSLC controls also exercise the real episode loop with mock completions. Live execution remains device-only, validation-only and pinned to Tencent. A selector follows the approved vault handle in the device entrypoint; never put a raw credential on the command line.
 
-- `--adaptive` (default): one intent check, three atomic checks per category interleaved, then four ordered ladder levels per surviving category. Diagnostic probes and intermediate cases follow. The listener case follows the surviving diagnostics when all categories qualify. Intent is not a single-case veto. A dropped category cannot eliminate a specialist in another category.
+- `--adaptive` (default): one intent check and three atomic checks per category interleaved. After those 13 checks, candidates that retain all four categories receive a fresh, unassisted listener episode, then the progressive ladders and diagnostics. A successful rescue can restore listener eligibility. The listener result never gates diagnostic tasks. Intent is not a single-case veto. A dropped category cannot eliminate a specialist in another category.
+
+The scorecard separates the single listener outcome from retrieval. Macro F1 averages observed traversal, discography, availability and deduplication F1s equally. Micro F1 pools hits and predicted/expected counts across those probes. No observations means null, not zero. Compare matching observed IDs only. Neither metric measures mix quality or autonomy. Tool order is evidence, not a mandatory sequence.
 - `--exhaustive`: the same 39 validation stage IDs without performance stops. Reuses completed cases, including after adaptive screening. Provider errors interrupt the evaluation without scoring the interrupted case.
 - `--pilot`: the original fixed workflow plus 18 atomic checks. Use this for a small full-workflow calibration rather than assuming cheap screening will leave enough for the final. Fixed subsets are described below.
 

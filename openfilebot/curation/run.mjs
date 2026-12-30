@@ -35,13 +35,24 @@ function prepare(integration=false,setup=false){
   if(integration)cmd('exec','-w',tmp,container,'rm','-f','discovery.mp3','cooldown.mp3')
 }
 const stages=['workflow','intent','traversal','bridge','discography','availability','dedup','selection','sequence','recovery','acquire','save','verify','answer','routing','source','uncertain','chapters','delivery']
+function retrieval(rows){
+  const ids=['traversal','discography','availability','dedup']
+  const observed=rows.filter(r=>ids.includes(r.id))
+  const sum=k=>observed.reduce((n,r)=>n+r.diagnostics[k],0)
+  const tested=observed.length
+  return {tested,total:ids.length,missing:ids.filter(id=>!observed.some(r=>r.id===id)),
+    macroF1:tested?sum('f1')/tested:null,
+    microF1:tested?2*sum('hits')/(sum('predictedCount')+sum('expectedCount')):null}
+}
 function report(rows){
   const workflow=rows.find(r=>r.id==='workflow')
   const isolated=rows.filter(r=>r.id!=='workflow'&&stages.includes(r.id))
   const middle=rows.filter(r=>segments.includes(r.id))
   return {suite,model:rows[0].model,split:rows[0].split,dshTools:rows[0].dshTools,
     corpus:rows[0].caseKey?{revision,cases:rows.map(r=>r.caseKey)}:null,
+    coverage:{tested:rows.length,total:allCases.length},retrieval:retrieval(isolated),
     autonomous:workflow?{pass:workflow.pass,reason:workflow.reason,progress:workflow.progress,exactTrace:workflow.exactTrace,
+      toolOrder:workflow.trace.map(t=>t.name),firstRejectedCall:workflow.progress?.firstToolError??null,
       listenerVersion:workflow.listenerVersion,checks:workflow.checks,failedChecks:workflow.failedChecks}:null,
     comparisons:compareLevels(rows),ladders:ladderReport(rows),dimensions:dimensions(rows),
     intermediate:{tested:middle.length,passed:middle.filter(r=>r.pass).length,
@@ -220,6 +231,14 @@ if(import.meta.main){
     assert(!score.autonomous.pass&&score.autonomous.progress.tracksSeen===0)
     assert.equal(score.isolated.tested,18)
     assert.equal(score.isolated.passed,3)
+    assert.equal(score.retrieval.tested,4)
+    assert.equal(score.retrieval.microF1,0)
+    assert.equal(report(rows.slice(0,1)).retrieval.macroF1,null)
+    const partial=retrieval([{id:'traversal',diagnostics:{hits:1,predictedCount:1,expectedCount:1,f1:1}},
+      {id:'dedup',diagnostics:{hits:0,predictedCount:0,expectedCount:4,f1:0}}])
+    assert.equal(partial.microF1,1/3)
+    assert.equal(partial.macroF1,0.5)
+    assert.equal(partial.missing.length,2)
     assert.equal(report(rows.slice(0,1)).untested.length,38)
     const search=t=>['prowlarr_search',{type:'music',query:t.release}]
     const plans={
