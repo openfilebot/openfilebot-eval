@@ -4,7 +4,13 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 ## Ranked patterns
 
-No pattern has yet repeated across distinct scenarios. No production prompt change is justified by the observations below.
+### 1. P02 · Supplied strings change during reproduction
+
+**Evidence:** 2 distinct scenarios, 1 model. First seen 2026-12-30 Eastern. UniMerge 0.8B F16, weights `e9020ce7714f`, snapshot `4ea608643f52`, isolated `intent` and `order` probes. This is a within-model pattern, not yet a cross-model finding.
+
+- **Symptoms:** The model changed `single-mp3` to `single-  mp 3` and returned `Cylinder Two, Cylinders One` for `Cylinder Two, Cylinder One`. The latter failed three checks, but the titles were not visibly reversed. A single added “s” can explain all three failures.
+- **Hypothesis:** The model may regenerate supplied strings rather than copy them. It reproduced `local-only` and `Cylinder Two` correctly, so copying is not universally broken. Neither example proves an error in a real tool argument.
+- **Candidate instruction, not deployed:** “Copy titles and identifiers exactly as supplied; don't retype them from memory.” Test against unchanged wording on other titles and fresh opaque refs. Compare exact identity separately from ordering. Reject the change if it encourages copying entire catalog lines or degrades tool selection. Never silently correct an acquisition ref.
 
 ## Watchlist
 
@@ -17,6 +23,13 @@ No pattern has yet repeated across distinct scenarios. No production prompt chan
 - **Next test:** Compare “make one MP3” with “combine these tracks into one MP3” on fresh examples. Check whether the model actually initiates assembly in a local-only session. If only label extraction fails, clarify the diagnostic rather than changing Harold.
 - **Candidate instruction, not deployed:** “Identify what the listener wants you to do as well as what they want to receive. Use existing local tracks when requested.” Test only if omissions recur in real workflows. Check for unwanted conversion on requests to keep original files.
 - **Trace:** UniMerge 0.8B F16, weights `e9020ce7714f`, task `steps/intent.json`. Local snapshots `c4bd877dff08` and `4ea608643f52` have the same raw response. The latter records exact-label F1 0.40 and normalized F1 0.80. The difference is scoring normalization, not model improvement.
+
+### P03 · Partial catalog line instead of two selected IDs
+
+**Evidence:** 1 scenario, 1 model, 2026-12-30 Eastern. UniMerge `e9020ce7714f`, snapshot `4ea608643f52`, `steps/curation.json`.
+
+- **Symptom:** Asked for two IDs from different artists, the model answered `2: Cylinder Two by Chris Z`. One recognizable selection, no second selection. The strict pair, grounding and diversity checks failed, but this does not show the model preferred two tracks by the same artist.
+- **Next test:** Check the stop reason and compare a compact ID table with the original catalog. Distinguish incomplete selection from output formatting before prescribing a prompt change. Keep separate from P02 unless the same intervention improves both.
 
 ## How to update this log
 
