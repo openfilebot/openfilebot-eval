@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {grade} from './music.mjs'
 import {matrix,markdown} from './matrix.mjs'
-import {review} from './review.mjs'
+import {review,reviewExit} from './review.mjs'
 const row={model:'fixture',suite:'test',task:'routing',trace:[],evidence:{
   final:'No result',files:[],history:[],operations:[],sources:[],statements:[]}}
 const card={model:row.model,sha256:'a'.repeat(64),version:'current',context:16384,engine:'llama.cpp',
@@ -15,6 +15,27 @@ assert.deepEqual(cohort.models[0].snapshots,['current','0123456789ab'])
 assert.throws(()=>matrix([card,{...card,version:'previous'}]),/Duplicate/)
 assert.throws(()=>matrix([{...card,split:'holdout'}]),/Development/)
 const standalone={cases:card.cases,partial:true}
+const browse={...row,task:'browse',trace:[{name:'gazelle_music',error:false,turn:1}],
+  evidence:{...row.evidence,browse:true,final:'Cylinders'}}
+const good={...browse,...grade(browse)}
+assert.equal(good.pass,true)
+const separate={partial:true,cases:[good],unscored:['routing']}
+const none=review(standalone,separate)
+assert.equal(reviewExit(none),3)
+assert.equal(none.pairedStrict.delta,null)
+assert.deepEqual(none.pairedStrict.onlyBefore,['routing'])
+assert.deepEqual(none.pairedStrict.onlyAfter,['browse'])
+assert.equal(none.pairedStrict.neither.length,5)
+const bad={...row,task:'browse'}
+const mixed={partial:true,cases:[...standalone.cases,{...bad,...grade(bad)}]}
+const loss=review(separate,mixed)
+assert.equal(reviewExit(loss),1)
+assert.equal(loss.pairedStrict.coverage,1/7)
+assert.equal(loss.pairedStrict.delta,-1)
+assert.deepEqual(loss.regressions,['browse'])
+assert.equal(review(mixed,separate).pairedStrict.delta,1)
+assert.equal(review(standalone,standalone).pairedStrict.delta,0)
+assert.equal(reviewExit(review(standalone)),0)
 for(const other of [standalone,{...card,context:4096},{...card,engine:'other'}])
   assert.throws(()=>review(card,other),/Incompatible runner/)
 assert.throws(()=>review({...card,model:'wrong'}),/Invalid local identity/)

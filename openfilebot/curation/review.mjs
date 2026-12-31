@@ -59,10 +59,22 @@ export function review(baseline,candidate){
   if(!candidate)return {suite,total:manifest.length,baseline:before}
   const after=verify(candidate)
   if(!isDeepStrictEqual(before.cohort,after.cohort))throw Error('Incompatible runner, engine or context')
-  const lost=(a,b)=>Object.keys(b.failed).filter(k=>Object.hasOwn(a.diagnostics,k)&&!Object.hasOwn(a.failed,k))
+  const pairedStrict={paired:[],onlyBefore:[],onlyAfter:[],neither:[],regressions:[],improvements:[]}
+  for(const {task} of manifest){
+    const a=before.outcomes.tasks[task].strict,b=after.outcomes.tasks[task].strict
+    const scored=s=>s==='pass'||s==='fail'
+    const bucket=scored(a)?(scored(b)?'paired':'onlyBefore'):(scored(b)?'onlyAfter':'neither')
+    pairedStrict[bucket].push(task)
+    if(bucket==='paired'&&a!==b)pairedStrict[a==='pass'?'regressions':'improvements'].push(task)
+  }
+  const {paired,regressions,improvements}=pairedStrict
+  pairedStrict.coverage=paired.length/manifest.length
+  pairedStrict.delta=paired.length?(improvements.length-regressions.length)/paired.length:null
   return {suite,total:manifest.length,baseline:before,candidate:after,
-    pairedCapabilities:contrast(manifest,...cohorts),regressions:lost(before,after),improvements:lost(after,before)}
+    pairedCapabilities:contrast(manifest,...cohorts),pairedStrict,regressions,improvements}
 }
+
+export const reviewExit=report=>report.pairedStrict?.paired.length===0?3:report.regressions?.length?1:0
 
 if(import.meta.main){
   try{
@@ -70,6 +82,6 @@ if(import.meta.main){
     if(![1,2].includes(args.length))throw Error('Usage: node curation/review.mjs baseline.json [candidate.json]')
     const report=review(...args.map(p=>JSON.parse(readFileSync(p,'utf8'))))
     console.log(JSON.stringify(report,null,2))
-    if(report.regressions?.length)process.exitCode=1
+    process.exitCode=reviewExit(report)
   }catch(e){console.error(e.message);process.exitCode=2}
 }
