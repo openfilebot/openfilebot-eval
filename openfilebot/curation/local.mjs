@@ -15,7 +15,9 @@ import {payload,guardLocalTurn} from './transport.mjs'
 import * as comparison from './prompt-plan.mjs'
 import {root,snapshot,candidate,suites} from './prompt-snapshot.mjs'
 const [model,arg]=process.argv.slice(2)
-const recover=arg==='--resume-context'
+const retry=arg==='--retry-blackbox'&&model==='blackboxtoolcall'
+const fresh=arg==='--retry-blackbox'&&model==='sagui'
+const recover=arg==='--resume-context'||retry||fresh
 const compare=process.platform==='win32'&&(arg==='--candidate-b'||recover)
 if(compare&&(process.argv.length!==4||process.env.OFB_CONTINUE||
    readFileSync('results/local/queue.lock','utf8')!==String(process.ppid)))throw Error('Candidate requires supervisor')
@@ -73,12 +75,14 @@ if(process.platform==='linux'){
   if(compare&&existsSync(dir))throw Error('Refusing to reuse candidate directory')
   mkdirSync(dir,{recursive:true})
   const rows=[],unscored=[]
-  if(recover){
+  if(fresh)identity.retryFrom='routing'
+  else if(recover){
     const card=comparison.interruptedCard(parent)
     if(card.sha256!==sha256||card.engine!==identity.engine)throw Error('Interrupted identity mismatch')
     identity.resumedBridge=card.bridge
     for(const row of card.cases)save(dir+'/'+row.task+'.json',row)
-    save(dir+'/save.unscored.json',{...identity,task:'save',reason:'context-overflow',turn:15})
+    if(retry)identity.retryFrom='browse'
+    else save(dir+'/save.unscored.json',{...identity,task:'save',reason:'context-overflow',turn:15})
   }
   if(process.env.OFB_CONTINUE){
     const {prior}=await import('./continuation.mjs')

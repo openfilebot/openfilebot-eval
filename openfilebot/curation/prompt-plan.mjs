@@ -54,10 +54,20 @@ export function contextOverflow(status,data){
     Number.isSafeInteger(error.n_prompt_tokens)&&error.n_prompt_tokens>error.n_ctx
 }
 
-// Only the audited first interruption. A fresh subdirectory keeps original evidence intact.
+// Only audited interruptions. A fresh subdirectory keeps original evidence intact.
 export function interruptedCard(dir){
   const read=name=>readFileSync(dir+'/'+name)
   const digest=name=>createHash('sha256').update(read(name)).digest('hex')
+  if(dir.endsWith('/blackboxtoolcall-73520c7037d5')){
+    if(digest('turns.jsonl')!=='35c4f1963cdc96c5d4a2e562266c4fbee65014433f639ecce03aebd71636468d'||
+       digest('scorecard.json')!=='4d325f3a018ee2b6c5c9efef3ae7259923d762e012dbc588143e10664a388e0d')
+      throw Error('Unrecognized BlackBox interruption')
+    const card=JSON.parse(read('scorecard.json'))
+    if(card.snapshot!==snapshot||card.model!=='blackboxtoolcall'||card.bridge!=='65a85c8a4ebb'||
+       card.cases.map(c=>c.task).join()!=='routing,acquire,save')throw Error('Invalid BlackBox prefix')
+    card.cases.forEach(checkRow)
+    return card
+  }
   if(digest('turns.jsonl')!=='568094b741cf2f834ed2a996490683a1d1436b98d176af73ba5763f980088445'||
      digest('scorecard.json')!=='a49db1b401ebaae842b0c8d726d377193134b3bb563e31f188a6fc6b73d5dcde')
     throw Error('Unrecognized interruption')

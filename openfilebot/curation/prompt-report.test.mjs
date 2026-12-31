@@ -32,6 +32,12 @@ for(const patch of [{sha256:'a'.repeat(64)},{context:4096},{snapshot:'wrong'},{b
   {resumedBridge:'wrong'},{cases:b.cases.slice(1)}])
   assert.throws(()=>verifyPair(a,{...b,...patch},prefix))
 const tampered=structuredClone(b)
+const black=baseline('blackboxtoolcall')
+const prior=interruptedCard(records+'/'+version+'/blackboxtoolcall-73520c7037d5')
+const retry={...prior,bridge:'7ab73e898df7',resumedBridge:prior.bridge,retryFrom:'browse'}
+assert.equal(verifyPair(black,retry,prior).find(r=>r.task==='browse').result,'unpaired')
+assert.throws(()=>verifyPair(black,{...retry,cases:retry.cases.slice(1)},prior),/BlackBox recovery/)
+assert.throws(()=>verifyPair(black,{...retry,retryFrom:'save'},prior),/BlackBox recovery/)
 tampered.cases[2].pass=!tampered.cases[2].pass
 assert.throws(()=>verifyPair(a,tampered,prefix),/verdict/)
 console.log('PASS: strict transitions, pinned identity, recovered prefix, missing coverage and grade integrity')

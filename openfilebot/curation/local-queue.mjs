@@ -1,5 +1,5 @@
 // Windows supervisor for the bounded, device-only music pilot.
-import {randomInt} from 'node:crypto'
+import {randomInt,createHash} from 'node:crypto'
 import {prior} from './continuation.mjs'
 import {readFileSync} from 'node:fs'
 import {spawnSync,execFileSync} from 'node:child_process'
@@ -11,7 +11,8 @@ import {homedir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const recover=process.argv.includes('--resume-context')
-const compare=recover||process.argv.includes('--candidate-b')
+const retry=process.argv.includes('--retry-blackbox')
+const compare=recover||retry||process.argv.includes('--candidate-b')
 if(compare&&process.argv.length!==3)throw Error('Candidate does not support continuation or extra options')
 const dir=compare?records:'results/local'
 const lock='results/local/queue.lock'
@@ -42,6 +43,20 @@ const run=(bin,args)=>spawnSync(bin,args,{windowsHide:true,stdio:['ignore',fd,fd
 try{
   const saved=existsSync(planFile)?JSON.parse(readFileSync(planFile)):null
   const plan=compare?planFor(JSON.parse(readFileSync('results/local/random-order.json')),saved):saved??[]
+  if(retry){
+    const dir=records+'/'+version+'/blackboxtoolcall-73520c7037d5'
+    if(!saved||plan[2].key!=='blackboxtoolcall'||plan[2].status!=='unscored-error'||
+       existsSync(dir+'/remaining'))throw Error('BlackBox retry not available')
+    interruptedCard(dir)
+    const sagui=records+'/'+version+'/sagui-5d95a5c324ea'
+    if(plan[3].status!=='unscored-error'||existsSync(sagui+'/remaining')||existsSync(sagui+'/scorecard.json')||
+       createHash('sha256').update(readFileSync(sagui+'/turns.jsonl')).digest('hex')!=='8ab2140b962950f68108b773358b646c8bb6c78aae8a9fc2cd0d1f2b10313f73')
+      throw Error('Unexpected Sagui interruption')
+    plan[3].status='queued'
+    plan[3].note='First request terminated during restart; no scored prefix'
+    plan[2].status='queued'
+    plan[2].note='Browse interrupted (400 terminated); retry after reported CPU change, first three results retained'
+  }
   if(recover){
     if(!saved||plan[0].status!=='unscored-error'||plan.slice(1).some(p=>p.status!=='queued'))
       throw Error('Unexpected recovery plan')
@@ -84,7 +99,7 @@ try{
       await verifyWeights(model,JSON.parse(execFileSync(lms,['ls','--json'],{encoding:'utf8'})))
       if(stopped()||!existsSync('CAMPAIGN_STOP'))break
     }
-    const resume=recover&&entry===plan[0]
+    const resume=(recover&&entry===plan[0])||(retry&&(entry===plan[2]||entry===plan[3]))
     const mark=(status,note=entry.continuation||resume?entry.note:'')=>{
       Object.assign(entry,{status,note,updated:new Date().toISOString()})
       publish(plan)
@@ -113,7 +128,7 @@ try{
       }
       if(stopped()){mark('stopped');break}
       mark('running')
-      const result=spawnSync(process.execPath,['curation/local.mjs',model,...(compare?[resume?'--resume-context':'--candidate-b']:[])],{windowsHide:true,stdio:['ignore',fd,fd],
+      const result=spawnSync(process.execPath,['curation/local.mjs',model,...(compare?[resume?process.argv[2]:'--candidate-b']:[])],{windowsHide:true,stdio:['ignore',fd,fd],
         env:{...process.env,OFB_CONTINUE:entry.continuation??''}})
       if(stopped())mark('stopped')
       else if(result.status===2)mark('partial',[entry.note,'See scorecard for unscored tasks'].filter(Boolean).join('; '))

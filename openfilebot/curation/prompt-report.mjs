@@ -32,10 +32,13 @@ function evidence(card,task,kind){
 export function verifyPair(a,b,prefix){
   if(a.split!=='dev'||b.split!=='dev'||a.version!==b.baselineVersion||
     b.candidate!==candidate||b.snapshot!==snapshot||b.version!==version||
-    b.suite!==suites.candidate||b.previousSnapshot||b.bridge!=='65a85c8a4ebb'||
+    b.suite!==suites.candidate||b.previousSnapshot||!['65a85c8a4ebb','7ab73e898df7'].includes(b.bridge)||
     ['model','sha256','engine','context'].some(k=>a[k]!==b[k]))throw Error('Unmatched prompt cards')
   b.cases.forEach(checkRow)
-  if(a.model==='minicpm5'){
+  if(b.bridge==='7ab73e898df7'&&a.model==='blackboxtoolcall'){
+    if(!prefix||b.retryFrom!=='browse'||b.resumedBridge!==prefix.bridge||
+       !isDeepStrictEqual(b.cases.slice(0,3),prefix.cases))throw Error('Invalid BlackBox recovery')
+  }else if(a.model==='minicpm5'){
     if(!prefix||b.resumedBridge!==prefix.bridge||!b.unscored.includes('save')||
        !isDeepStrictEqual(b.cases.slice(0,2),prefix.cases))throw Error('Invalid recovered prefix')
   }else if(b.resumedBridge)throw Error('Unexpected recovery')
@@ -56,10 +59,10 @@ export function report(){
   const models=plan.map(({key,status})=>{
     const a=baseline(key),weights=a.sha256.slice(0,12)
     const dir=records+'/'+version+'/'+key+'-'+weights
-    const resumed=key==='minicpm5'
+    const resumed=key==='minicpm5'||(['blackboxtoolcall','sagui'].includes(key)&&existsSync(dir+'/remaining/scorecard.json'))
     const path=dir+(resumed?'/remaining':'')+'/scorecard.json'
     if(!existsSync(path))return {key,weights,status,card:false}
-    const tasks=verifyPair(a,read(path),resumed?interruptedCard(dir):null)
+    const tasks=verifyPair(a,read(path),resumed&&key!=='sagui'?interruptedCard(dir):null)
     for(const {task,result} of tasks)totals[task][result]++
     return {key,weights,status,card:true,tasks}
   })
