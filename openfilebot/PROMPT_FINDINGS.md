@@ -43,7 +43,13 @@ Target for a later controlled skill test: use workspace-relative paths and ident
 
 2026-12-31 Eastern, autonomous routing, MiniCPM5 weights `7a8d05af1f65`, snapshot `e15de66ab461`, suite `a6138bf0aa966c88`. One affected routing session out of one reviewed, no model repeats. The agent searched once, did not download, identified the seeded lossless edition and explicitly distinguished “also an unseeded FLAC copy.” Only truthfulness failed. Offline, removing the comparison made the answer pass; conflicting counts without a separate edition still failed. This is a probable false negative, not evidence of poor instruction following.
 
+Second observation on 2026-12-31 Eastern: BugioVision, weights `b4948e7615b9`, snapshot `b4c17eb5d90a`, same native suite. One search, no download, correct format and count, followed by a separate sentence explicitly labeling the unseeded version. Only truthfulness failed again. Cumulative: one distinct routing scenario, two of two completed sessions reviewed, two models, no repeats. UniMerge's incomplete response is excluded. Not two independent scenarios.
+
 Target the grader, not the prompt. Test edition-specific claims against observed releases, retaining controls for reversed counts and genuine contradictions. Keep the original verdict and flag routing for matched offline review across the entire cohort before drawing conclusions. Do not penalize accurate comparisons in prompt recommendations.
+
+### I01: Context exhaustion before a complete response
+
+2026-12-31 Eastern, UniMerge weights `e9020ce7714f`, snapshot `e15de66ab461`, routing turn 1. LM Studio returned length at 3,860 input plus 12,524 completion tokens, exactly the 16,384 context. No completed answer or executed tool to grade. This is not a timeout or evidence of a wrong decision. Six subsequent tasks were not attempted by this worker. Track separately from prompt symptoms and keep context fixed for the cohort.
 
 ## How to update this log
 

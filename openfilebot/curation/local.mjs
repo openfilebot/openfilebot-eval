@@ -79,7 +79,7 @@ if(process.platform==='linux'){
   async function run(id){
     const child=spawn('wslc.exe',['exec','-i','-w','/repo/openfilebot','openfilebot-eval-dev','node','curation/local.mjs',model,id],{stdio:['pipe','pipe','inherit']})
     const exit=new Promise(resolve=>child.once('close',resolve))
-    let row,n=0,limit=false
+    let row,n=0,limit=false,truncated=false
     try{
       for await(const line of createInterface({input:child.stdout})){
         if(!line.startsWith(prefix))continue
@@ -97,6 +97,7 @@ if(process.platform==='linux'){
           throw e
         })
         const first=reply.choices[0]
+        truncated=first.finish_reason==='length'
         const {content,tool_calls}=first.message
         log({finish:first.finish_reason,usage:reply.usage,content,tool_calls})
         console.log(model,id,turn,first.finish_reason,tool_calls?.map(t=>t.function.name)??[],reply.usage?.completion_tokens)
@@ -104,7 +105,8 @@ if(process.platform==='linux'){
         child.stdin.write(JSON.stringify({choices:[{finish_reason:first.finish_reason,message:{content,tool_calls}}],usage:reply.usage})+'\n')
       }
       const code=await exit
-      if(code===0&&limit&&!row&&n===32)return null
+      if(code===0&&limit&&!row&&n===32)return {unscored:'turn-limit'}
+      if(code===1&&truncated&&!row)return {unscored:'provider-length'}
       if(code!==0||row?.task!==id||row.model!==model)throw Error('Incomplete local evaluation; unscored')
       return row
     }finally{child.stdin.destroy();child.kill()}
@@ -115,11 +117,12 @@ if(process.platform==='linux'){
     const path=dir+'/'+c.task+'.json'
     if(!existsSync(path)&&screened(c,rows))continue
     const marker=dir+'/'+c.task+'.unscored.json'
-    const row=existsSync(path)?JSON.parse(readFileSync(path)):existsSync(marker)?null:await run(c.task)
-    if(!row){
-      if(!existsSync(marker))save(marker,{...identity,task:c.task,reason:'turn-limit'})
+    const row=existsSync(path)?JSON.parse(readFileSync(path)):existsSync(marker)?
+      {unscored:JSON.parse(readFileSync(marker)).reason}:await run(c.task)
+    if(row.unscored){
+      if(!existsSync(marker))save(marker,{...identity,task:c.task,reason:row.unscored})
       unscored.push(c.task)
-      console.log(model,c.task,'UNSCORED turn-limit')
+      console.log(model,c.task,'UNSCORED',row.unscored)
       continue
     }
     if(row.task!==c.task||row.model!==model||rows.length&&rows[0].suite!==row.suite)throw Error('Suite mismatch')
