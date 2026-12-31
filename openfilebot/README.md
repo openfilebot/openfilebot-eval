@@ -38,6 +38,8 @@ Run `node curation/review.mjs <scorecard.json>` on a saved card. The reviewer ve
 
 Run `node curation/matrix.mjs card1.json card2.json` for Markdown or add `--json` before the paths for task-level results. Supply one authoritative development scorecard per model, using the continuation instead of the original when resumed. The report separates suite IDs, local versus standalone runners and local context sizes. Repeated weights within a group are rejected. Check engine versions and sampling settings before interpreting differences. A model without a card is not a zero. No results are pooled across groups.
 
+Local comparisons also separate reported engine names and reject incomplete local identities. A resumed card must reference the same model and weight prefix, and any inherited row must name the declared prior snapshot. These are consistency checks, not proof of provenance: verify the original files when auditing an import. The engine name alone does not establish identical runtime builds.
+
 ### Diagnostic evidence and limits
 
 New snapshots retain the displayed result number, format and seeder count from each successful music search. The offline `claimAudit` flags explicit count or numbered-format conflicts and download denials. It does not infer results that were not returned. Missing old evidence, ambiguous result numbers and unsupported phrasing are not proof of correctness. An empty claims array means nothing was parsed, not that the answer was accurate. Counts are mentions, not independent tasks. The audit never changes a verdict.
