@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {grade} from './music.mjs'
-import {matrix,markdown} from './matrix.mjs'
+import {matrix,markdown,contrasts} from './matrix.mjs'
 import {review,reviewExit} from './review.mjs'
 const row={model:'fixture',suite:'test',task:'routing',trace:[],evidence:{
   final:'No result',files:[],history:[],operations:[],sources:[],statements:[]}}
@@ -28,6 +28,15 @@ assert.deepEqual(none.pairedStrict.onlyAfter,['browse'])
 assert.equal(none.pairedStrict.neither.length,5)
 const bad={...row,task:'browse'}
 const mixed={partial:true,cases:[...standalone.cases,{...bad,...grade(bad)}]}
+// Identical marginal pass counts can conceal opposite difficulty patterns.
+const pair=(a,b)=>({tasks:{browse:{strict:a},routing:{strict:b}}})
+const matched=contrasts([pair('pass','pass'),pair('fail','fail')])[0]
+const crossed=contrasts([pair('pass','fail'),pair('fail','pass')])[0]
+assert.deepEqual([matched.both,matched.neither,matched.firstOnly,matched.secondOnly],[1,1,0,0])
+assert.deepEqual([crossed.both,crossed.neither,crossed.firstOnly,crossed.secondOnly],[0,0,1,1])
+assert.equal(cohort.contrasts[0].unpaired,1)
+assert.equal(matrix([{partial:true,cases:[good,...standalone.cases]}])[0].contrasts[0].firstOnly,1)
+assert.match(markdown([cohort]),/Unpaired/)
 const loss=review(separate,mixed)
 assert.equal(reviewExit(loss),1)
 assert.equal(loss.pairedStrict.coverage,1/7)

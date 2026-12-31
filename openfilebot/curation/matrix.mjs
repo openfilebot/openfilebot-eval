@@ -6,6 +6,23 @@ import {manifest} from './music.mjs'
 const groups=['objective','retrieval','audio','metadata','constraints','reporting']
 const states=['pass','fail','not_observed','unscored','missing']
 const empty=()=>Object.fromEntries(states.map(s=>[s,0]))
+// Proposed increases in demand, not prerequisites or calibrated levels.
+const pairs=[['browse','routing'],['routing','acquire'],['browse','unavailable'],
+  ['save','curate'],['save','workflow'],['acquire','workflow']]
+export function contrasts(models){
+  return pairs.map(([first,second])=>{
+    const counts={first,second,both:0,firstOnly:0,secondOnly:0,neither:0,unpaired:0}
+    for(const {tasks} of models){
+      const a=tasks[first]?.strict,b=tasks[second]?.strict
+      if(![a,b].every(s=>s==='pass'||s==='fail'))counts.unpaired++
+      else if(a==='pass'&&b==='pass')counts.both++
+      else if(a==='pass')counts.firstOnly++
+      else if(b==='pass')counts.secondOnly++
+      else counts.neither++
+    }
+    return counts
+  })
+}
 export function matrix(cards){
   if(!cards.length)throw Error('Supply at least one development scorecard')
   const cohorts=new Map(),seen=new Set()
@@ -32,7 +49,7 @@ export function matrix(cards){
     cohort.models.push({model,weights:card.sha256?.slice(0,12),snapshots:[...snapshots],
       passed,scored:scope.scored,scheduled:manifest.length,tasks,groups:outcomes.totals})
   }
-  return [...cohorts.values()]
+  return [...cohorts.values()].map(c=>({...c,contrasts:contrasts(c.models)}))
 }
 export function markdown(cohorts){
   const lines=['# Music evaluation: development evidence','',
@@ -40,7 +57,7 @@ export function markdown(cohorts){
     'Only supplied scorecards are included. Load failures are listed separately in MODELS.md.','']
   const counts=c=>states.map(s=>c[s]).join('/')
   const safe=s=>String(s).replace(/[^a-zA-Z0-9._:/ -]/g,'_')
-  for(const {suite,runner,engine,context,models,tasks} of cohorts){
+  for(const {suite,runner,engine,context,models,tasks,contrasts:rows} of cohorts){
     lines.push('## '+safe(suite)+' · '+runner+(context?' · '+safe(engine)+' · context '+safe(context):''),'',
       '| Model | Weights | Snapshots | Strict | '+groups.join(' | ')+' |',
       '|---|---|---|---:|'+groups.map(()=>'---:|').join(''))
@@ -48,6 +65,10 @@ export function markdown(cohorts){
       m.passed+'/'+m.scored,...groups.map(k=>counts(m.groups[k]))].join(' | ')+' |')
     lines.push('','| Task | Strict | Objective |','|---|---:|---:|')
     for(const [task,t] of Object.entries(tasks))lines.push('| '+task+' | '+counts(t.strict)+' | '+counts(t.objective)+' |')
+    lines.push('','Strict passes by matched model. Proposed difficulty contrasts, not calibrated levels.','',
+      '| First | Second | Both | First only | Second only | Neither | Unpaired |',
+      '|---|---|---:|---:|---:|---:|---:|')
+    for(const r of rows)lines.push('| '+[r.first,r.second,r.both,r.firstOnly,r.secondOnly,r.neither,r.unpaired].join(' | ')+' |')
     lines.push('')
   }
   return lines.join('\n')

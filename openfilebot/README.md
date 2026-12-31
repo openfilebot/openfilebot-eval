@@ -42,6 +42,14 @@ Run `node curation/review.mjs <scorecard.json>` on a saved card. The reviewer ve
 
 Run `node curation/matrix.mjs card1.json card2.json` for Markdown or add `--json` before the paths for task-level results. Supply one authoritative development scorecard per model, using the continuation instead of the original when resumed. The report separates suite IDs, local versus standalone runners and local context sizes. Repeated weights within a group are rejected. Check engine versions and sampling settings before interpreting differences. A model without a card is not a zero. No results are pooled across groups.
 
+### Difficulty checks
+
+Read each contrast as a hypothesis: does the second request demand more than the first? Only models with two strict verdicts count toward the four paired outcomes. Unpaired includes missing and interrupted evidence. Second-only passes challenge the proposed ordering; neither passing is not evidence of a progression. Screening can bias which pairs are observed.
+
+In the eight local development cards for a6138bf0aa966c88 (eec26ed0e7e7 plus non-overlapping 3bd745f68590), five of seven paired models passed acquisition but failed edition reporting, none the reverse. Do not use reporting as an acquisition prerequisite. For save versus curate only three models had both grades and all failed both. The current suite cannot locate the MP3 floor.
+
+Priority: distinguish local input discovery, single-track encoding, ordered joining and metadata using offline controls that change one property at a time. Embedded evidence is not an independent task pass. Future independent anchors need matched observations on fresh fixtures before claiming calibrated levels; keep the seven requests and strict scores fixed.
+
 Local comparisons also separate reported engine names and reject incomplete local identities. A resumed card must reference the same model and weight prefix, and any inherited row must name the declared prior snapshot. These are consistency checks, not proof of provenance: verify the original files when auditing an import. The engine name alone does not establish identical runtime builds.
 
 ### Diagnostic evidence and limits
