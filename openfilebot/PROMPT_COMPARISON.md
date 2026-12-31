@@ -1,0 +1,35 @@
+# Harold music prompt comparison
+
+Freeze B at OpenFileBot commit `a8faaa1c5d9f46d610a4b37b85b138551498f5fe`.
+Use the music playbook from that commit, not the moving checkout. The intended
+changes are the persona, acquisition and chaptering. Treat them as one bundle.
+The installed DSH registry served both changed skills in an isolated loader
+test. This proves availability, not model uptake or improved performance.
+
+## Matched local comparison
+
+A is the installed baseline from suite `a6138bf0aa966c88`. Use authoritative
+cards from `eec26ed0e7e7` where resumed, otherwise `3bd745f68590`. Follow
+the original random order restricted to the affected models: MiniCPM5,
+BugioVision, BlackBoxToolCall, Sagui, VeroToolCall and IteraCoder. Verify
+full weight digests before loading. Keep the paid run separate.
+
+Primary outcome: strict pass transitions on save and curate, paired by
+weight and task. Report both directions and unchanged outcomes for all
+seven tasks, with unpaired and interrupted cases separate. Check workspace
+inspection before unnecessary clarification, unchanged retries, decoded
+order and metadata separately. Check search-only and unavailable requests
+for unwanted acquisition. Missing evidence is unknown. These are development
+cases selected after failures, not independent tests of generalization.
+
+## Launch gates
+
+- Reconstruct A offline and verify its suite ID. Pin the same runner, tools,
+  grading code, fixtures, screening, context and sampling for B. Record both
+  identities; do not bypass the reviewer's cross-suite rejection.
+- Pass B explicitly to the WSLC worker. Check actual loaded content against
+  the frozen files before inference and reject fallback to A. Include prompt
+  identity in storage: the original local version hashes code, not playbooks.
+- Use the single queue lock with separate plan, logs, status, model notes
+  and result paths. Never inherit A rows into B. Verify stop and deadline
+  handling before starting the first sequential candidate.
