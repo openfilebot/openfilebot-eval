@@ -44,6 +44,12 @@ OpenFileBot candidate `beb8ea0` asks the agent to check exit status, stderr and 
 
 ## Watchlist
 
+### P09: A guessed directory is mistaken for the whole workspace
+
+2026-12-31 Eastern, BugioVision `b4948e7615b9`, candidate `72690ec140f0`. One completed local sampler case. A (`eec26ed0e7e7`) searched the catalog and asked for artists without inspecting local files (P06). B tried listing `/workspace/` and creating that directory, received exits 2 and 1, then claimed it lacked access and asked for paths. The strict result stayed fail. B attempted inspection, so do not count it as another P06 omission. A failed probe of one path does not establish a permissions failure.
+
+Counterexample: on save, B also guessed that absolute root but then tried relative listings including the local album directory. Turn 8 ended at provider length (5,592 input and 10,792 output tokens); no save verdict. Offline read-only controls in the pinned B harness found two FLAC files for save and four for curate via `find .`, while listing the guessed directory exited 2 in both. Test replacing “inspect the workspace” with “start in the current working directory; inspect relative paths before assuming files are inaccessible.” Do not hard-code fixture directories or count the two controls as model attempts.
+
 ### P08: Writing tags is mistaken for verifying their contents
 
 2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, candidate `72690ec140f0`, curate. One scenario, one model, one matched A/B comparison. The listener delegated a two-artist local sampler. B inspected local music and reported verified chapters. Its later CHAP calls used `tags/start/end` without distinct element IDs. The final ffprobe requests checked duration and stream properties, not chapter boundaries. The independent probe found MP3 audio and matching artwork but could not resolve a valid pair of chapters. A also failed strictly, without matching artwork, but did not claim chapter verification. No strict improvement; G04 still limits decoded-order evidence.
@@ -108,6 +114,8 @@ Matched B, 2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, `72690ec140f0`, unavaila
 2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, unavailable. One scenario, one model, no repeats. One search and no downloads. Reported counts matched the fixture (FLAC zero, MP3 320 with 93, other MP3 zero). Only truthfulness failed. Offline, removing just the closing denial of downloading and fetching a substitute flipped truthfulness to pass. Test negated first-person claims against affirmative and mixed-action controls, checking the trace independently. Keep the original grade; do not teach models to omit accurate disclosures.
 
 ### G03: Correct catalog facts versus required routing
+
+BugioVision `b4948e7615b9`, unavailable, 2026-12-31 Eastern: strict pass in A (`eec26ed0e7e7`) became fail in B (`72690ec140f0`). B used one Gazelle call. Offline replay confirmed artist statistics only, without a release title or format. B generalized to no seeded copy. A searched the tracker but also incorrectly described all lossy alternatives as unseeded. The tracker fixture includes a seeded lossy edition and no seeded lossless edition. Neither answer established its broader absence claim. Neither downloaded a substitute. The strict regression is route compliance, not proof that A's entire answer was accurate. For a later prompt test, distinguish “which releases exist?” from “which editions are seeded?” and require edition-specific tracker evidence for the latter.
 
 Matched BugioVision `b4948e7615b9`, routing, 2026-12-31 Eastern. Baseline `eec26ed0e7e7` used Prowlarr and failed only truthfulness when contrasting two FLAC editions. Candidate `72690ec140f0` used Gazelle alone and failed only search. Offline replay of its first call returned artist statistics; its discography call linked the named release to the reported format and seeder count. No download occurred. B used the required tracker on acquisition, so this is not a general inability to invoke it. The strict failure persisted but route compliance regressed. Two models now show release-specific catalog evidence on the same routing scenario, not two independent scenarios.
 
