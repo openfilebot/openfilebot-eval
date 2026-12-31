@@ -2,7 +2,17 @@
 
 This manual run uses `tencent/hy4.1-flash` via OpenRouter. It does not share results, locks or SDK configuration files with the historical baseline. The automation must not launch it. The original repository stop flag stays in place.
 
-## Prepared snapshot
+## Interrupted run: use this continuation only
+
+The original snapshot stopped at 66 requests after eight verdicts (seven passes). Chaptering reached its 32-turn ceiling and is unscored. Do not restart that directory. The new snapshot differs only in hy.mjs and hy.test.mjs. Its operator-only continuation checks the previous scorecard, state, lock and request count, skips the first nine cases and stores the two verification cases and seven workflows in its own results/remaining directory. It never imports prior answers. Only explicit turn ceilings are checkpointed as interruptions; other errors still halt the run.
+
+~~~powershell
+wslc exec -d --env-file "C:\Users\david\Documents\openrouter.txt" -w /data/ofb-hy-f3462f341352 openfilebot-eval-dev sh -c 'mv CAMPAIGN_STOP OPERATOR_ARMED && exec node curation/hy.mjs --continue > evaluation.log 2>&1'
+~~~
+
+Use the same working directory with `node curation/hy.mjs --status` to check the continuation. Its counts exclude the original eight verdicts and one interruption. Do not use --run for this recovery.
+
+## Original snapshot (historical instructions only)
 
 The Windows preparation command `node curation/hy-prepare.mjs` stages Git blobs, installs the locked SDK from the offline npm cache and prints the isolated directory. It refuses active or previously used directories. The prepared directory for this revision is `/data/ofb-hy-01ae78b33692`. Rebuilding a different runner produces a different path. Do not use the previous campaign directory.
 

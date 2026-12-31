@@ -26,17 +26,26 @@ const native=scoreDir.slice('results/native-'.length)
 const plan=[...steps.map(s=>({group:'steps',id:s.id,suite,run:evaluateStep})),
   ...manifest.map(s=>({group:'workflow',id:s.task,suite:native,run:evaluate}))]
 if(steps.length!==11||manifest.length!==7)throw Error('Unexpected task manifest')
+const remaining=plan.slice(9)
+if(remaining.slice(0,2).map(c=>c.id).sort().join()!=='verify-full,verify-short'||plan[8].id!=='chapters')throw Error('Unexpected continuation')
 const read=p=>existsSync(p)?json(p):null
 const identity={snapshot:snap.digest,model,native,suite}
 const until=Date.parse('2027-01-04T23:39:00-05:00')
 const blocked=()=>existsSync('CAMPAIGN_STOP')||existsSync('/repo/openfilebot/LOCAL_STOP')||
   existsSync('/repo/openfilebot/results/local/queue.lock')||Date.now()>=until
 function card(root){
+  const cases=root.endsWith('/remaining')?remaining:plan
   const rows=[]
-  for(const [i,c] of plan.entries()){
+  for(const [i,c] of cases.entries()){
     const row=read(join(root,c.group,c.id+'.json'))
     if(!row)continue
-    if(i!==rows.length||row.model!==model||row.suite!==c.suite||(row.id??row.task)!==c.id||
+    if(i!==rows.length||row.model!==model||row.suite!==c.suite||(row.id??row.task)!==c.id||row.snapshot!==snap.digest)
+      throw Error('Checkpoint mismatch: '+c.id)
+    if(row.interrupted==='turn-limit'&&row.pass===null){
+      rows.push({group:c.group,id:c.id,pass:null,interrupted:row.interrupted})
+      continue
+    }
+    if(
        typeof row.pass!=='boolean'||row.snapshot!==snap.digest||
        (c.group==='workflow'?grade(row).pass:Object.values(row.checks).every(x=>x===true))!==row.pass)
       throw Error('Checkpoint mismatch: '+c.id)
@@ -45,7 +54,7 @@ function card(root){
   const summary={...identity,rows}
   for(const group of ['steps','workflow']){
     const done=rows.filter(r=>r.group===group)
-    summary[group]={tested:done.length,passed:done.filter(r=>r.pass).length,total:plan.filter(r=>r.group===group).length}
+    summary[group]={tested:done.filter(r=>r.pass!==null).length,interrupted:done.filter(r=>r.pass===null).length,passed:done.filter(r=>r.pass).length,total:cases.filter(r=>r.group===group).length}
   }
   return summary
 }
@@ -70,11 +79,15 @@ export async function sequence(root,client,stop){
       }finally{clearTimeout(timer);clearInterval(watch)}
     }
     let report=card(root)
-    for(const c of plan.slice(report.rows.length)){
+    for(const c of (root.endsWith('/remaining')?remaining:plan).slice(report.rows.length)){
       if(stop())throw Error('Stopped')
       mkdirSync(join(root,c.group),{recursive:true})
       save(state,{status:'running',group:c.group,id:c.id})
-      const row=await c.run(c.id,request,model)
+      let row
+      try{row=await c.run(c.id,request,model)}catch(e){
+        if(e.message!==(c.group==='steps'?'Turn ceiling; unscored':'Unfinished DSH session; unscored'))throw e
+        row={model,suite:c.suite,id:c.id,pass:null,interrupted:'turn-limit'}
+      }
       save(join(root,c.group,c.id+'.json'),{...row,snapshot:snap.digest})
       report=card(root)
       save(join(root,'scorecard.json'),report)
@@ -87,14 +100,23 @@ export async function sequence(root,client,stop){
 }
 if(import.meta.main){
   const [mode,...rest]=process.argv.slice(2)
-  if(rest.length||!['--status','--run'].includes(mode))throw Error('Use --status or --run')
-  const root='results'
+  if(rest.length||!['--status','--run','--continue'].includes(mode))throw Error('Use --status, --run or --continue')
+  const prior='/data/ofb-hy-01ae78b33692/results'
+  const root=mode==='--continue'||existsSync('results/remaining')?'results/remaining':'results'
   const status=()=>{
     const {steps,workflow}=card(root)
     console.log(JSON.stringify({...identity,steps,workflow,requests:read(root+'/api-requests.json')?.used??0,
       state:read(root+'/state.json'),locked:existsSync(root+'/api.lock'),stopped:blocked()}))
   }
-  if(mode==='--run'){
+  if(mode!=='--status'){
+    if(mode==='--continue'){
+      const state=read(prior+'/state.json'), old=read(prior+'/scorecard.json')
+      if(existsSync('results/api.lock')||existsSync('results/state.json')||existsSync(prior+'/api.lock')||
+        state?.status!=='running'||state.group!=='steps'||state.id!=='chapters'||read(prior+'/api-requests.json')?.used!==66||
+        old?.snapshot!=='01ae78b33692cf3f7854b576817925aad4c31132263befbb3877e9e70830b35a'||
+        old.native!==native||old.suite!==suite||old.model!==model||old.steps.tested!==8||old.workflow.tested!==0)
+        throw Error('Continuation prefix mismatch')
+    }else if(root!=='results')throw Error('Separate continuation already exists')
     if(blocked()||read(root+'/state.json')?.status==='running')throw Error('Stopped or interrupted; review before any retry')
     const ready=read('verified.json')
     if(!ready||Object.keys(identity).some(k=>identity[k]!==ready[k]))throw Error('Offline preflight required')

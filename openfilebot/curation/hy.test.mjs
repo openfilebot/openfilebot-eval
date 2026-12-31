@@ -51,6 +51,20 @@ try{
   await sequence(root,client,()=>false)
   assert.equal(requests,19)
   assert.ok(!existsSync(root+'/api.lock')&&!existsSync('results'))
+  let n=0
+  const tail=root+'/remaining'
+  const scripted={chat:{completions:{create:async()=>({
+    choices:[++n<=32?{finish_reason:'tool_calls',message:{content:null,tool_calls:[
+      {id:'turn'+n,type:'function',function:{name:'skill',arguments:'{"name":"chaptering"}'}}
+    ]}}:{finish_reason:'stop',message:{content:'No'}}],usage:{completion_tokens:2}
+  })}}}
+  const resumed=await sequence(tail,scripted,()=>false)
+  assert.deepEqual(resumed.steps,{tested:1,interrupted:1,passed:0,total:2})
+  assert.equal(resumed.workflow.tested,7)
+  assert.equal(resumed.rows[0].pass,null)
+  await sequence(tail,scripted,()=>false)
+  assert.equal(n,40)
+  console.log('PASS: continuation only, 32-turn interruption unscored, eight later verdicts, no replay')
   const {snapshot,model,native,suite}=report
   save('verified.json',{snapshot,model,native,suite})
   console.log('PASS: pinned baseline, loaded skills, 11 + 7 offline, stop, lock, checkpoint and replay guards')

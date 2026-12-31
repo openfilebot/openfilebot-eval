@@ -193,6 +193,10 @@ The same MiniCPM5 candidate also hit context overflow on workflow turn 30 after 
 
 **Candidate B generation stops:** BugioVision `b4948e7615b9`, snapshot `72690ec140f0`, 2026-12-31 Eastern. Two of seven scenarios ended at exactly 16,384 tokens on turn 8: save (5,592 input + 10,792 completion) and workflow (7,142 + 9,242). Save repeats the baseline length stop on the same input. On workflow, A (`eec26ed0e7e7`) stopped after four tracker searches and failed. B requested a transfer, loaded a skill and attempted FFmpeg twice, adding quotes around a spaced filename on retry. That is a changed command, not an unchanged P04 retry. Neither a verified artifact nor a strict gain can be inferred. Both B cases remain unscored. The same two scenarios were interrupted on MiniCPM5, but during input processing, not generation. Keep the mechanisms separate in diagnostics.
 
+## Unranked HY4.1 control observations
+
+2026-12-31 Eastern, tencent/hy4.1-flash (hosted weight revision unavailable), snapshot `01ae78b33692`, suite `steps-dev-59ffd447dc35e597`. Aggregate checks only, not a prompt diagnosis. In one submission case the accepted single transfer and returned ID passed, but tool scope and extra-file checks failed. Count one strict failure, not two. Pending and status passed separately. Before changing instructions, test whether the fixture itself produces files on a submission-only path versus a later status check. Chaptering reached the 32-turn ceiling and is unscored; this does not establish repeated commands or bad audio. No ranked pattern counts changed.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
