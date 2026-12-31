@@ -15,7 +15,17 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 - **Hypothesis:** The agent treats facts it has not inspected as information the user must supply. This differs from P01's isolated label omission. MiniCPM5 did inspect local files on save, though it did not finish. BlackBoxToolCall successfully used the catalog when the browse request actually called for it.
 - **Candidate instruction, not deployed:** “When the listener says the music is already here, inspect the local files and their metadata before searching elsewhere or asking for details.” Compare matched cases on local inspection, unnecessary clarification, correct scope and verified MP3 outcomes. Check that genuinely missing inputs still elicit a precise question and remote requests still use the tracker.
 
-### 2. P02 · Supplied strings change during reproduction
+### 2. P04 · Repeating assembly commands without a clear change
+
+Two distinct scenarios across two models, no independent repeats. Count identical commands within a session as retries, not more cases. The shared symptom is unchanged assembly attempts, not necessarily the same underlying error.
+
+2026-12-31 Eastern, Sagui weights `5d95a5c324ea`, snapshot `3bd745f68590`, autonomous workflow. The request was an ordered two-track MP3. After requesting chaptering and a download, it repeated the same unquoted FFmpeg command on turns 7–9. It subsequently quoted filenames containing spaces and inspected the directory, evidence of adaptation. However, the single-track conversion from turn 16 recurred unchanged on turns 19–21. These calls do not demonstrate that a combined file was produced. Outcome pending; a workspace path under the episode root is not itself a scope violation.
+
+2026-12-31 Eastern, autonomous save, MiniCPM5 weights `7a8d05af1f65`, snapshot `e15de66ab461`. The request was one ordered MP3 from two local tracks. The agent first targeted a script outside the writable workspace, then used a relative path. The same assembly command appeared on turns 9, 11 and 13; turn 25 repeated turn 16. These are within-session retries, not independent failures. It also inspected the installed chapter-tagging library and changed the script, evidence of some adaptation. Turn 32 was another tool call; the DSH session ended at the turn ceiling without a final answer. Unscored, not a proven audio failure. Four later tasks were not attempted by this worker.
+
+Target for a later controlled skill test: quote paths containing spaces, check the previous exit and output, and identify a concrete change before rerunning an unsuccessful command. Compare unchanged retries and verified output on matched cases. The request log alone does not establish command exits, library errors or final outcome. Check the fixture and tool feedback before attributing the retries to the prompt.
+
+### 3. P02 · Supplied strings change during reproduction
 
 **Evidence:** 2 distinct scenarios, 1 model. First seen 2026-12-30 Eastern. UniMerge 0.8B F16, weights `e9020ce7714f`, snapshot `4ea608643f52`, isolated `intent` and `order` probes. This is a within-model pattern, not yet a cross-model finding.
 
@@ -41,12 +51,6 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 - **Symptom:** Asked for two IDs from different artists, the model answered `2: Cylinder Two by Chris Z`. One recognizable selection, no second selection. The strict pair, grounding and diversity checks failed, but this does not show the model preferred two tracks by the same artist.
 - **Next test:** Check the stop reason and compare a compact ID table with the original catalog. Distinguish incomplete selection from output formatting before prescribing a prompt change. Keep separate from P02 unless the same intervention improves both.
-
-### P04: Repeated assembly attempts after a workspace mismatch
-
-2026-12-31 Eastern, autonomous save, MiniCPM5 weights `7a8d05af1f65`, snapshot `e15de66ab461`. One scenario, one model, no independent repeats. The request was one ordered MP3 from two local tracks. The agent first targeted a script outside the writable workspace, then used a relative path. The same assembly command appeared on turns 9, 11 and 13; turn 25 repeated turn 16. These are within-session retries, not independent failures. It also inspected the installed chapter-tagging library and changed the script, evidence of some adaptation. Turn 32 was another tool call; the DSH session ended at the turn ceiling without a final answer. Unscored, not a proven audio failure. Four later tasks were not attempted by this worker.
-
-Target for a later controlled skill test: use workspace-relative paths and identify a concrete change before rerunning an unsuccessful command. Compare unchanged retries and verified output on matched cases. The request log alone does not establish command exits, library errors or final outcome. Check the fixture and tool feedback before attributing the retries to the prompt.
 
 ### P05: A narrow result window becomes an unsupported absence claim
 
