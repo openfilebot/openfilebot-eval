@@ -6,6 +6,8 @@ The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted
 
 ## Independent step controls
 
+For the isolated, operator-launched HY4.1 Flash comparison, see [HY4.1 runbook](HY_FLASH.md). The default checkout does not select the revised playbook.
+
 Run `wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/steps.test.mjs` from Windows. This is a separate offline development suite, **not a model run**. It uses scripted responses through the installed DSH loop, native plugin definitions, controlled service clients and disposable synthetic files. It neither submits requests to LM Studio nor changes the seven-task queue. The installed playbook is not necessarily the latest production checkout. Do not label these controls as evidence for a prompt candidate.
 
 Each call to `evaluateStep(id, complete, model)` starts a fresh session. Setup calls supply state before the first agent turn and earn no agent credit. There is no screening or score inheritance between steps. The suite ID incorporates the native evaluator fingerprint and step source. Compare only like versions. References are generated per session; expectations come from the current fixture, never from a previous run.
