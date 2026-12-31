@@ -41,3 +41,29 @@ export async function verifyWeights(model,files){
 export function checkRow(row){
   if(row.suite!==suites.candidate||row.sourceSnapshot)throw Error('Foreign candidate checkpoint')
 }
+
+export function contextOverflow(status,data){
+  if(status!==400)return false
+  let error=data?.error
+  if(typeof error==='string')error={message:error}
+  const prefix='Engine protocol predict request returned 400: '
+  if(typeof error?.message==='string'&&error.message.startsWith(prefix)){
+    try{error=JSON.parse(error.message.slice(prefix.length)).error}catch{return false}
+  }
+  return error?.type==='exceed_context_size_error'&&error.n_ctx===16384&&
+    Number.isSafeInteger(error.n_prompt_tokens)&&error.n_prompt_tokens>error.n_ctx
+}
+
+// Only the audited first interruption. A fresh subdirectory keeps original evidence intact.
+export function interruptedCard(dir){
+  const read=name=>readFileSync(dir+'/'+name)
+  const digest=name=>createHash('sha256').update(read(name)).digest('hex')
+  if(digest('turns.jsonl')!=='568094b741cf2f834ed2a996490683a1d1436b98d176af73ba5763f980088445'||
+     digest('scorecard.json')!=='a49db1b401ebaae842b0c8d726d377193134b3bb563e31f188a6fc6b73d5dcde')
+    throw Error('Unrecognized interruption')
+  const card=JSON.parse(read('scorecard.json'))
+  if(card.snapshot!==snapshot||card.model!=='minicpm5'||card.cases.map(c=>c.task).join()!=='routing,acquire')
+    throw Error('Invalid partial card')
+  card.cases.forEach(checkRow)
+  return card
+}

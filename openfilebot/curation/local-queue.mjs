@@ -3,14 +3,15 @@ import {randomInt} from 'node:crypto'
 import {prior} from './continuation.mjs'
 import {readFileSync} from 'node:fs'
 import {spawnSync,execFileSync} from 'node:child_process'
-import {planFor,verifyWeights,records,blocked} from './prompt-plan.mjs'
+import {planFor,verifyWeights,records,blocked,version,interruptedCard} from './prompt-plan.mjs'
 import {existsSync,mkdirSync,writeFileSync,unlinkSync,appendFileSync,openSync,closeSync} from 'node:fs'
 import {save} from './runtime.mjs'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
-const compare=process.argv.includes('--candidate-b')
+const recover=process.argv.includes('--resume-context')
+const compare=recover||process.argv.includes('--candidate-b')
 if(compare&&process.argv.length!==3)throw Error('Candidate does not support continuation or extra options')
 const dir=compare?records:'results/local'
 const lock='results/local/queue.lock'
@@ -41,6 +42,15 @@ const run=(bin,args)=>spawnSync(bin,args,{windowsHide:true,stdio:['ignore',fd,fd
 try{
   const saved=existsSync(planFile)?JSON.parse(readFileSync(planFile)):null
   const plan=compare?planFor(JSON.parse(readFileSync('results/local/random-order.json')),saved):saved??[]
+  if(recover){
+    if(!saved||plan[0].status!=='unscored-error'||plan.slice(1).some(p=>p.status!=='queued'))
+      throw Error('Unexpected recovery plan')
+    const dir=records+'/'+version+'/minicpm5-7a8d05af1f65'
+    interruptedCard(dir)
+    if(existsSync(dir+'/remaining'))throw Error('Recovery already attempted')
+    plan[0].status='queued'
+    plan[0].note='save: context overflow, unscored'
+  }
   if(compare){
     if(stopped()||!existsSync('CAMPAIGN_STOP'))throw Error('Campaign flags prevent comparison')
     execFileSync(process.execPath,['curation/prompt-snapshot.test.mjs'],{stdio:['ignore',fd,fd]})
@@ -74,7 +84,8 @@ try{
       await verifyWeights(model,JSON.parse(execFileSync(lms,['ls','--json'],{encoding:'utf8'})))
       if(stopped()||!existsSync('CAMPAIGN_STOP'))break
     }
-    const mark=(status,note=entry.continuation?entry.note:'')=>{
+    const resume=recover&&entry===plan[0]
+    const mark=(status,note=entry.continuation||resume?entry.note:'')=>{
       Object.assign(entry,{status,note,updated:new Date().toISOString()})
       publish(plan)
       state(status,model,'adaptive')
@@ -102,7 +113,7 @@ try{
       }
       if(stopped()){mark('stopped');break}
       mark('running')
-      const result=spawnSync(process.execPath,['curation/local.mjs',model,...(compare?['--candidate-b']:[])],{windowsHide:true,stdio:['ignore',fd,fd],
+      const result=spawnSync(process.execPath,['curation/local.mjs',model,...(compare?[resume?'--resume-context':'--candidate-b']:[])],{windowsHide:true,stdio:['ignore',fd,fd],
         env:{...process.env,OFB_CONTINUE:entry.continuation??''}})
       if(stopped())mark('stopped')
       else if(result.status===2)mark('partial',[entry.note,'See scorecard for unscored tasks'].filter(Boolean).join('; '))

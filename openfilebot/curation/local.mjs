@@ -15,7 +15,8 @@ import {payload,guardLocalTurn} from './transport.mjs'
 import * as comparison from './prompt-plan.mjs'
 import {root,snapshot,candidate,suites} from './prompt-snapshot.mjs'
 const [model,arg]=process.argv.slice(2)
-const compare=process.platform==='win32'&&arg==='--candidate-b'
+const recover=arg==='--resume-context'
+const compare=process.platform==='win32'&&(arg==='--candidate-b'||recover)
 if(compare&&(process.argv.length!==4||process.env.OFB_CONTINUE||
    readFileSync('results/local/queue.lock','utf8')!==String(process.ppid)))throw Error('Candidate requires supervisor')
 const requested=compare?undefined:arg
@@ -67,10 +68,18 @@ if(process.platform==='linux'){
     if(prior.sha256!==sha256||prior.engine!==identity.engine)throw Error('Candidate engine or weight mismatch')
     Object.assign(identity,{bridge,snapshot,candidate,suite:suites.candidate,baselineVersion:prior.version})
   }
-  const dir=(compare?comparison.records:'results/local')+'/'+version+'/'+model+'-'+sha256.slice(0,12)+(held?'/reserve':'')
+  const parent=(compare?comparison.records:'results/local')+'/'+version+'/'+model+'-'+sha256.slice(0,12)+(held?'/reserve':'')
+  const dir=recover?parent+'/remaining':parent
   if(compare&&existsSync(dir))throw Error('Refusing to reuse candidate directory')
   mkdirSync(dir,{recursive:true})
   const rows=[],unscored=[]
+  if(recover){
+    const card=comparison.interruptedCard(parent)
+    if(card.sha256!==sha256||card.engine!==identity.engine)throw Error('Interrupted identity mismatch')
+    identity.resumedBridge=card.bridge
+    for(const row of card.cases)save(dir+'/'+row.task+'.json',row)
+    save(dir+'/save.unscored.json',{...identity,task:'save',reason:'context-overflow',turn:15})
+  }
   if(process.env.OFB_CONTINUE){
     const {prior}=await import('./continuation.mjs')
     const p=prior(model)
@@ -96,6 +105,8 @@ if(process.platform==='linux'){
       res.setEncoding('utf8').on('data',s=>text+=s).on('error',reject).on('end',()=>{
         try{
           const data=JSON.parse(text)
+          if(comparison.contextOverflow(res.statusCode,data))
+            throw Object.assign(Error('Local context exceeded'),{code:'LOCAL_CONTEXT_OVERFLOW'})
           if(res.statusCode!==200||!data.choices?.[0]?.message)throw Error('LM Studio '+res.statusCode+': '+String(data.error?.message??data.error).slice(0,300))
           resolve(data)
         }catch(e){reject(e)}
@@ -141,6 +152,7 @@ if(process.platform==='linux'){
       if(code!==0||row?.task!==id||row.model!==model)throw Error('Incomplete local evaluation; unscored')
       return row
     }catch(e){
+      if(e.code==='LOCAL_CONTEXT_OVERFLOW'&&!stopped())return {unscored:'context-overflow'}
       if(e.code==='LOCAL_TURN_TIMEOUT'&&!stopped())return {unscored:'turn-timeout'}
       throw e
     }finally{child.stdin.destroy();child.kill()}

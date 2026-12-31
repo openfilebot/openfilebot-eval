@@ -127,6 +127,8 @@ Second context exhaustion on 2026-12-31 Eastern: BugioVision weights `b4948e7615
 
 UniMerge `e9020ce7714f`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern: save, browse and unavailable ended with provider length on turn one at 16,382, 16,384 and 16,384 total tokens respectively, without structured calls. Workflow stopped at 16,383 on turn two after a structured tracker search. Across the original and continuation snapshots, six length stops span five distinct scenarios and two models with no same-input repeats. The same weights completed curate with five structured calls. Keep these stops unscored: they establish neither a wrong tool choice nor an incorrect availability conclusion.
 
+**Candidate B, separate from initial length stops:** MiniCPM5 `7a8d05af1f65`, snapshot `72690ec140f0`, 2026-12-31 Eastern. Save turn 15 was rejected before generation: 20,842 input tokens versus a 16,384 context. The first turn requested the skill and shell; 14 turns completed before rejection. This is one unscored task, not evidence of an absent MP3, a workspace omission, or a regression. Baseline save was also unscored (turn limit). Do not pool this HTTP rejection with generation-length stops.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.

@@ -54,3 +54,9 @@ folder. Only the supervisor may launch a candidate:
 random-order.json, MODELS.md and the snapshot folder `72690ec140f0`.
 The original queue.json is historical, not candidate status. The worker
 rejects pre-existing model directories; review interruptions before resuming.
+
+MiniCPM5 B: the parent directory holds the interrupted prefix. Use only
+`remaining/scorecard.json` for the combined result after the one-time
+`--resume-context` recovery. It retains routing and acquire and marks save
+unscored. The parent turns log covers those three tasks; the log under
+`remaining/` covers only untouched tasks. Do not count the prefix twice.
