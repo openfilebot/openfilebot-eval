@@ -26,6 +26,8 @@ Two distinct scenarios across two models, no independent repeats. Count identica
 
 2026-12-31 Eastern, autonomous save, MiniCPM5 weights `7a8d05af1f65`, snapshot `e15de66ab461`. The request was one ordered MP3 from two local tracks. The agent first targeted a script outside the writable workspace, then used a relative path. The same assembly command appeared on turns 9, 11 and 13; turn 25 repeated turn 16. These are within-session retries, not independent failures. It also inspected the installed chapter-tagging library and changed the script, evidence of some adaptation. Turn 32 was another tool call; the DSH session ended at the turn ceiling without a final answer. Unscored, not a proven audio failure. Four later tasks were not attempted by this worker.
 
+Counterexample, 2026-12-31 Eastern: MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, ordered commute workflow. All 24 shell command strings on turns 9–32 were distinct, including a duration probe and file inspection. The session still hit the turn ceiling without a final answer. This is not an additional P04 hit. Different strings do not establish progress, and the unscored stop does not prove the file was absent.
+
 Target for a later controlled skill test: quote paths containing spaces, check the previous exit and output, and identify a concrete change before rerunning an unsuccessful command. Compare unchanged retries and verified output on matched cases. The request log alone does not establish command exits, library errors or final outcome. Check the fixture and tool feedback before attributing the retries to the prompt.
 
 ### 3. P02 · Supplied strings change during reproduction
@@ -76,6 +78,8 @@ Test an acquisition-skill reminder to broaden failed track queries to the artist
 ### I02: Missing structured calls versus empty final responses
 
 2026-12-31 Eastern, snapshot `3bd745f68590`. Nanbeige `340f46f31c1e` returned textual tool markup on routing and acquisition with stop status and no executed call. This is not proof of failure to identify a tool. Do not execute text as calls. Inspect template compatibility separately.
+
+UniMerge `e9020ce7714f`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern, acquisition. The first response named prowlarr_search with a plausible artist and album query but ended mid-parameter as plain text with stop status. No tool executed and no original files were acquired. Across UniMerge and Nanbeige, textual calls now affect three sessions in two distinct scenarios on two models, no same-input repeats. UniMerge's routing length stop is separate (I01). Contrast MiniCPM5 `7a8d05af1f65` on this continuation snapshot: its workflow executed structured search and transfer calls.
 
 VeroToolCall `afe928ca2881` returned empty visible stop responses after tool activity on four of seven sessions (routing, save, browse, unavailable), despite nonzero completion usage. Acquisition, curate and workflow produced visible text. Check adapter and template handling before attributing the omissions to prompts. No inferred content or revised verdicts.
 
