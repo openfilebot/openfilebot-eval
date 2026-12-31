@@ -27,6 +27,8 @@ Read `diagnostic.attribution` before `firstFailure`. Earliest events tied to unr
 
 ## Offline outcome review
 
+Holdout provenance: declare `sourceId` as a stable identifier of the underlying source, not a new ID per task. Use the same identifier in development entries sharing that source. The evaluator rejects shared identifiers across splits or between holdouts. Only explicit `synthetic: false` with a nonblank source ID counts toward the independence floor. Unknown provenance is reported separately and blocks intervals and paired significance tests. These declarations do not replace an independent review of source selection.
+
 For two cards, `pairedStrict` lists jointly graded tasks, those graded on only one side and those graded on neither. Coverage is the joint fraction of scheduled tasks. Delta is (improvements minus regressions) divided by jointly graded tasks, not the difference between two raw pass rates. With no joint tasks the delta is null and the CLI exits 3 (inconclusive). An unscored interruption cannot count as a loss or gain. Inspect coverage even when the command succeeds.
 
 Run `node curation/review.mjs <scorecard.json>` on a saved card. The reviewer verifies the original checks before producing `baseline.outcomes.tasks` and `baseline.outcomes.totals`. A second card adds the same fields under `candidate`. No inference, grade changes or writes. Run `node curation/outcomes.test.mjs` for synthetic controls.

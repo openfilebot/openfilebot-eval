@@ -14,19 +14,23 @@ const canonical=value=>typeof value==='string'?value.normalize('NFKC').trim().re
 export function reliability(manifest,rows){
   const tasks=new Map(),splits=new Map(),held=new Set(),heldAssets=new Set(),done=new Set()
   const families=new Set()
-  let passed=0,model,suite
+  let passed=0,model,suite,synthetic=0,unknownProvenance=0
   for(const entry of manifest){
     const {task,split}=entry,family=canonical(entry.family)
     const assets=Array.isArray(entry.assets)?entry.assets.map(canonical):[]
+    const source=canonical(entry.sourceId)
     if(!task||tasks.has(task)||!family||!['dev','holdout'].includes(split)||!assets.length||
        assets.includes('')||new Set(assets).size!==assets.length)
       throw Error('Invalid case manifest')
     families.add(family)
+    if(source)assets.push('source:'+source)
     for(const key of ['family:'+family,...assets]){
       if(splits.has(key)&&splits.get(key)!==split)throw Error('Cross-split leakage')
       splits.set(key,split)
     }
     if(split==='holdout'){
+      if(entry.synthetic===true)synthetic++
+      else if(entry.synthetic!==false||!source)unknownProvenance++
       if(held.has(family)||assets.some(a=>heldAssets.has(a)))throw Error('Dependent holdout')
       held.add(family)
       assets.forEach(a=>heldAssets.add(a))
@@ -44,10 +48,10 @@ export function reliability(manifest,rows){
     done.add(row.task)
     if(row.pass)passed++
   }
-  const synthetic=manifest.filter(m=>m.split==='holdout'&&m.synthetic).length
-  const sufficient=!synthetic&&held.size>=minimum&&done.size===held.size
+  const independentCandidates=held.size-synthetic-unknownProvenance
+  const sufficient=independentCandidates===held.size&&held.size>=minimum&&done.size===held.size
   return {families:families.size,holdouts:held.size,scoredHoldouts:done.size,
-    synthetic,independentCandidates:held.size-synthetic,minimum,sufficient,interval95:sufficient?wilson(passed,done.size):null,
+    synthetic,unknownProvenance,independentCandidates,minimum,sufficient,interval95:sufficient?wilson(passed,done.size):null,
     rankingAllowed:false,reason:sufficient?'Paired comparison and independence review required':'Insufficient complete independent holdouts'}
 }
 
