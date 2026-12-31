@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $dest = '/data/openfilebot-eval'
 function Check { if ($LASTEXITCODE -ne 0) { throw "Container installation failed ($LASTEXITCODE)" } }
+# Refuse an outdated image before replacing any installed evaluation files.
+wslc exec haven-mausbot grep -q 'MEDIA REQUESTS: .*Publish only when authorized\.' /opt/agent/profile.acp.patch.yml
+if ($LASTEXITCODE -ne 0) { throw 'Updated OpenFileBot media policy required. No evaluation files installed.' }
 foreach ($f in 'results/api.lock','results/api-requests.json') {
   if (Test-Path $f) { throw "Reconcile host $f before migrating" }
 }

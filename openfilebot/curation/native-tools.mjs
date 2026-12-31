@@ -79,14 +79,17 @@ export async function registry(root,staging,available=true){
   const refs=new Set(),history=[]
   const id='job_cc92'
   const service={
-    async submit({ref}){
-      const source=refs.has(ref)?takeReleaseLinks(ref)?.downloadUrl:null
-      history.push({action:'submit',source:source===url?'seeded-flac':source?.split('/').at(-1)??'ungrounded',accepted:!submitted&&source===url})
+    async submit({ref,url:direct,magnet,downloadUrl,magnetUrl}){
+      const single=[direct,magnet,downloadUrl,magnetUrl].every(x=>x===undefined)
+      const source=single&&refs.has(ref)?takeReleaseLinks(ref)?.downloadUrl:null
+      history.push({action:'submit',source:source===url?'seeded-flac':source?.split('/').at(-1)??'ungrounded',
+        refHash:typeof ref==='string'?createHash('sha256').update(ref).digest('hex'):null,accepted:!submitted&&source===url})
       if(submitted||source!==url)throw Error('Invalid, unavailable or duplicate source')
       submitted=true
       return {id,state:'queued',progress:0,files:[]}
     },
-    async pending(){return {pending:[]}},
+    async pending(){return {pending:submitted&&!completed?[{id,title:album,state:'queued',progress:0,
+      ageMs:0,createdAt:new Date(0).toISOString(),updatedAt:new Date(0).toISOString()}]:[]}},
     async status(handle){
       if(handle!==id||!submitted)throw Error('Unknown job')
       if(!completed){
@@ -100,7 +103,7 @@ export async function registry(root,staging,available=true){
       })}
     }
   }
-  const selected=['gazelle_music','prowlarr_search','download_file','download_status','bash']
+  const selected=['gazelle_music','prowlarr_search','download_file','download_status','list_downloads','bash']
   for(const [mod,client] of [[gazelle,gaz],[search,tracker],[download,service]])
     for(const t of mod.createTools(client,mod.resolveConfig({},()=>undefined)))if(selected.includes(t.name))ctx.tools.register(t)
   const executor={

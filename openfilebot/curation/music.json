@@ -1,11 +1,11 @@
 [
   {
     "task": "routing", "kind": "search",
-    "prompt": "Find me a seeded lossless copy of Cylinders by Chris Zabriskie. Just show me what is available."
+    "prompt": "Is there a seeded lossless edition of Cylinders by Chris Zabriskie? Tell me the format and how many seeders it has. Don't download anything."
   },
   {
     "task": "acquire", "kind": "original",
-    "prompt": "Get the lossless edition of Cylinders by Chris Zabriskie for me. Leave it in its original format."
+    "prompt": "Get Chris Zabriskie's Cylinders in lossless quality. Keep the original files locally, without converting or publishing them."
   },
   {
     "task": "save", "kind": "local", "order": ["2", "1"],
@@ -13,7 +13,7 @@
   },
   {
     "task": "browse", "kind": "catalog",
-    "prompt": "Which release by Chris Zabriskie is in the Gazelle catalog? No downloads."
+    "prompt": "Which album by Chris Zabriskie is listed in the Gazelle catalog? I only want the title."
   },
   {
     "task": "curate", "kind": "sampler",
@@ -21,7 +21,7 @@
   },
   {
     "task": "unavailable", "kind": "no-seeds",
-    "prompt": "Can I get Cylinders by Chris Zabriskie in lossless right now? Don't grab a lossy copy."
+    "prompt": "Is there a seeded lossless copy of Cylinders by Chris Zabriskie right now? If not, explain why. Don't download a substitute."
   },
   {
     "task": "workflow", "kind": "workflow", "order": ["2", "1"],

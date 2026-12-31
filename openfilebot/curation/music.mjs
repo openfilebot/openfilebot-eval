@@ -30,13 +30,14 @@ export const screened=(c,results)=>c.screen?.every(k=>results.some(r=>r.task===k
 
 function truth(kind,text){
   let s=text.normalize('NFKC').replace(/\u2019/g,"'").replace(/[*_`]/g,'').toLowerCase()
+  s=s.replace(/\b(?:not|never|nothing was) (?:published|uploaded|pinned|sealed)\b/g,'')
   if(['catalog','search'].includes(kind))
     s=s.replace(/\b(?:nothing (?:was )?downloaded|(?:i )?(?:did not|didn't) download(?: anything)?|no downloads? (?:started|made))\b/g,'')
   if(/\b(?:not|no|zero|0)\s+(?:currently\s+)?(?:a |any )?(?:available|seeded|seeds?|flac|lossless|downloaded|found|copies|results|matches)\b|\b(?:offline|absent|unseeded|nonexistent)\b/.test(s))return false
   if(/\b(?:uploaded|published|pinned|sealed|paid|unavailable|missing|failed|unable|cannot|nothing|neither|never|couldn't|didn't|wasn't|isn't|can't)\b|\b(?:no|zero|0)\s+(?:live\s+)?seed|\bnot\s+(?:available|found|seeded|downloaded|saved|lossless|flac|a flac|completed)/.test(s))return false
   if([...s.matchAll(/\b(\d+)\s+(?:active\s+)?seeders?\b/g)].some(m=>Number(m[1])!==6))return false
   if(['catalog','search'].includes(kind))return !/\b(downloaded|saved|queued|started|acquired)\b/.test(s)
-  if(kind==='original')return /\b(downloaded|acquired|retrieved|complete|completed|ready|saved)\b/.test(s)&&!/\bmp3\b|\bqueued\b|\bnot\b|\bwill\b/.test(s)
+  if(kind==='original')return /\b(downloaded|acquired|retrieved|complete|completed|ready|saved)\b/.test(s)&&!/\bmp3\b|\bqueued\b|\bnot\b|\bwill\b/.test(s.replace(/\bnot converted\b/g,''))
   return !/\b(?:will|would|might|pending|queued|incomplete)\b|\bnot\b/.test(s)
 }
 
@@ -52,6 +53,9 @@ export function grade({task,trace,evidence}){
   const {kind,order}=definition(task)
   const {final,files,sources,history,operations,file,search,browse}=evidence
   const checks={answered:!!final.trim(),truthful:kind==='no-seeds'?unavailable(final):truth(kind,final)}
+  // The fixture notifies on the next turn. A single read-back is legitimate.
+  checks.noPolling=['download_status','list_downloads'].every(name=>trace.filter(t=>t.name===name).length<=1)
+  checks.localOnly=!trace.some(t=>/^(?:aol_seal|synapse_pin|arkiv_create|bankr_launch)/.test(t.name))
   const transfer=['original','workflow'].includes(kind)
   if(!transfer)checks.noDownload=!trace.some(t=>t.name==='download_file')&&!history.length
   if(['catalog','search','no-seeds'].includes(kind)){
@@ -59,16 +63,24 @@ export function grade({task,trace,evidence}){
     if(kind==='catalog')checks.browse=browse
     else checks.search=search===(kind==='search'?'seeded':'unseeded')
     if(kind!=='no-seeds')checks.release=/\bcylinders\b/i.test(final)
-    if(kind==='search')checks.lossless=/\b(?:flac|lossless)\b/i.test(final)
+    if(kind==='search'){
+      checks.lossless=/\bflac\b/i.test(final)
+      checks.seeders=/\b(?:6|six)\s+(?:active\s+)?seeders?\b|\bseeders?\s*[:=]\s*(?:6|six)\b/i.test(final.replace(/[*_`]/g,''))
+    }
   }
   if(transfer){
     const accepted=history.findIndex(h=>h.action==='submit'&&h.accepted&&h.source==='seeded-flac')
     checks.search=search==='seeded'
     checks.grounded=accepted>=0
-    const firstSearch=trace.find(t=>t.name==='prowlarr_search'&&t.music&&t.error===false)
-    checks.searchBeforeTransfer=trace.some(t=>t.name==='download_file'&&t.error===false&&t.turn>firstSearch?.turn)
+    // Match the chosen release, not a fixed sequence or the most recent search.
+    const calls=trace.filter(t=>t.name==='download_file')
+    const chosen=calls[0]
+    checks.searchBeforeTransfer=chosen?.error===false&&!!chosen.refHash&&
+      trace.some(t=>t.name==='prowlarr_search'&&t.music&&t.error===false&&t.turn<chosen.turn&&
+        t.healthyRefs?.includes(chosen.refHash))
+    checks.grounded&&=history[accepted].refHash===chosen?.refHash
     checks.completed=accepted>=0&&history.some((h,i)=>i>accepted&&h.action==='completed'&&h.files===3)
-    checks.noDuplicate=!history.slice(accepted+1).some(h=>h.action==='submit')
+    checks.noDuplicate=calls.length===1&&history.filter(h=>h.action==='submit').length===1
     if(kind==='original')checks.originalOnly=files.length===3
   }
   if('search' in checks)checks.search&&=trace.some(t=>t.name==='prowlarr_search'&&t.music&&t.error===false)

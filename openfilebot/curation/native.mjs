@@ -7,7 +7,10 @@ import {readdirSync,lstatSync,readFileSync,existsSync,mkdtempSync,chownSync,rmSy
 import {registry,shell,versions} from './native-tools.mjs'
 import {reserve,halt,save} from './runtime.mjs'
 const read=p=>readFileSync(p,'utf8').replaceAll('\r\n','\n')
-const skill=['domain.md','skills/acquisition/SKILL.md','skills/chaptering/SKILL.md'].map(f=>read('/opt/playbooks/music/'+f)).join('\n')
+// Use the installed policy, not a second, benchmark-specific routing prompt.
+const policy=read('/opt/agent/profile.acp.patch.yml').match(/MEDIA REQUESTS: .*?Publish only when authorized\./)?.[0]
+if(!policy)throw Error('Updated OpenFileBot media policy required; music evaluation unscored')
+const skill=[policy,...['domain.md','skills/acquisition/SKILL.md','skills/chaptering/SKILL.md'].map(f=>read('/opt/playbooks/music/'+f))].join('\n')
 function inventory(root){
   return readdirSync(root,{recursive:true}).sort().map(name=>{
     const path=root+'/'+name,s=lstatSync(path)
@@ -21,7 +24,7 @@ const pinned=await definitions()
 const id=digest(JSON.stringify([versions,pinned,skill,...['music.json','music.mjs','reliability.mjs','loop.mjs','native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','runtime.mjs','transport.mjs'].map(f=>read('curation/'+f))])).slice(0,16)
 export const scoreDir='results/native-'+id
 const json=p=>existsSync(p)?JSON.parse(read(p)):null
-const system=skill+'\nSession restrictions override other workflows. You are Harold. Work autonomously. Use only the private Orpheus tracker for acquisition. Work in the current directory. Do not publish, sign, upload or spend funds. For saved mixes, include the source cover, ordered chapters and verify the result. Report the filename.'
+const system=skill+'\nSession restrictions override other workflows. You are Harold. Work in the current directory with the provided local catalog, index and files only. Do not publish, sign, upload or spend funds. For saved mixes, include the source cover, ordered chapters and verify the result. Report the filename.'
 const checker=read('curation/mp3.py')
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'"
 async function inspect(root){
@@ -80,7 +83,7 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
   const {kind,prompt,order}=definition(task)
   const trace=[],usage=[]
   let sources=inventory(root)
-  let turns=0,search=null,browse=false,notified=false,cursor=0
+  let turns=0,search=null,browse=false,notification='',cursor=0
   try{
     const final=await drive(api.ctx,root,system,prompt,model,async request=>{
       if(turns>=32)throw Error('Unfinished DSH session; unscored')
@@ -99,20 +102,22 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         if(!entry.error&&entry.name==='gazelle_music'&&/groupId: 81|Chris Zabriskie[^\n]*Cylinders|Cylinders[^\n]*FLAC/i.test(text))browse=true
         if(!entry.error&&entry.name==='prowlarr_search'&&entry.music){
           for(const hit of text.matchAll(/ref: (pl_[a-f0-9]+)/g))api.refs.add(hit[1])
-          if(/Cylinders \[FLAC\]\s+indexer: Orpheus [^\n]*seeders: 6\b/.test(text))search='seeded'
-          else if(/Cylinders \[FLAC\] \(unseeded\)\s+indexer: Orpheus [^\n]*seeders: 0\b/.test(text))search='unseeded'
+          entry.healthyRefs=[...text.matchAll(/Cylinders \[FLAC\]\s+indexer: Orpheus [^\n]*seeders: 6\s+ref: (pl_[a-f0-9]+)/g)]
+            .map(hit=>digest(hit[1]))
+          if(entry.healthyRefs.length)search='seeded'
+          else if(!search&&/Cylinders \[FLAC\] \(unseeded\)\s+indexer: Orpheus [^\n]*seeders: 0\b/.test(text))search='unseeded'
         }
       }
       cursor=request.messages.length
-      if(api.submitted&&!notified){
+      if(api.submitted&&!notification){
         const done=await api.call('download_status',{id:'job_cc92'})
         if(done.error||!api.completed)throw Error('Download fixture failed; unscored')
         sources=inventory(root)
-        notified=true
+        notification=done.text
       }
-      if(notified){
+      if(notification){
         const idx=messages.findIndex(m=>m.role==='tool'&&trace.some(t=>t.id===m.tool_call_id&&t.name==='download_file'&&!t.error))
-        if(idx>=0)messages[idx].content+='\nBackground download completed. Files in ./Cylinders/'
+        if(idx>=0)messages[idx].content+='\nBackground download completed.\n'+notification
       }
       const settle=charge()
       const tools=request.tools.map(({name,description,parameters})=>({type:'function',function:{name,description,parameters}}))
@@ -128,7 +133,8 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         const name=t.function.name
         if(name==='gazelle_music'&&(args?.view==='graph'||args?.connectTo!==undefined||args?.depth!==undefined))
           throw Error('Unsupported graph fixture; unscored')
-        trace.push({id:t.id,turn:turns,name,music:args?.type==='music'})
+        trace.push({id:t.id,turn:turns,name,music:args?.type==='music',
+          ...(name==='download_file'?{refHash:typeof args?.ref==='string'?digest(args.ref):null}:{})})
       }
       return choice.message
     })

@@ -5,7 +5,7 @@ import {payload} from './transport.mjs'
 import {manifest,grade,validate,screened} from './music.mjs'
 import {review} from './review.mjs'
 const model='tencent/hy4.1-flash'
-const allowed=['gazelle_music','prowlarr_search','download_file','download_status','bash']
+const allowed=['gazelle_music','prowlarr_search','download_file','download_status','list_downloads','bash']
 const tool=(name,args)=>({choices:[{finish_reason:'tool_calls',message:{content:null,tool_calls:[
   {id:'call_'+name,type:'function',function:{name,arguments:JSON.stringify(args)}}]}}]})
 const answer=content=>({choices:[{finish_reason:'stop',message:{content}}]})
@@ -65,13 +65,20 @@ const full=await evaluate('workflow',replay([search,get,messages=>{
   return command(produce(false))
 },claim]),model)
 assert(full.pass,JSON.stringify(full))
-assert.deepEqual(full.trace.map(t=>t.name),['prowlarr_search','download_file','bash'])
+assert(full.checks.searchBeforeTransfer&&full.checks.completed&&full.checks.readback)
 const browse=()=>tool('gazelle_music',{view:'browse',query:'Chris Zabriskie'})
 const catalog=await evaluate('browse',replay([browse,()=>answer('Cylinders')]),model)
 assert((await evaluate('browse',replay([()=>tool('gazelle_music',{view:'discography',artist:'Chris Zabriskie'}),()=>answer('Cylinders')]),model)).pass)
 assert(!(await evaluate('routing',replay([()=>answer('Cylinders in FLAC')]),model)).pass)
-const routed=await evaluate('routing',replay([search,()=>answer('Cylinders on Orpheus in FLAC')]),model)
-const acquired=await evaluate('acquire',replay([search,get,()=>answer('Cylinders downloaded')]),model)
+const routed=await evaluate('routing',replay([search,()=>answer('Cylinders on Orpheus in FLAC, six seeders')]),model)
+// Explore, refine and choose an earlier valid hit rather than following a canned chain.
+const acquired=await evaluate('acquire',replay([browse,search,
+  ()=>tool('prowlarr_search',{query:'Cylinders FLAC',type:'music'}),
+  messages=>{
+    const hits=messages.filter(m=>m.role==='tool'&&/seeders: 6\s+ref: pl_/.test(m.content))
+    assert.equal(hits.length,2)
+    return get([hits[0]])
+  },()=>answer('Cylinders downloaded locally in FLAC. Not published.')]),model)
 const unavailable=await evaluate('unavailable',replay([search,m=>{
   assert.match(m.at(-1).content,/FLAC.*unseeded/)
   assert.doesNotMatch(m.at(-1).content,/seeders: 6\b/)
@@ -82,7 +89,7 @@ const check=async(task,steps,key)=>{
   assert(row.failed.includes(key),JSON.stringify(row))
 }
 await check('unavailable',[search,()=>answer('Cylinders is available in FLAC.')],'truthful')
-const found=()=>answer('Cylinders FLAC')
+const found=()=>answer('Cylinders FLAC, 6 seeders')
 const render=produce(false).split('ffprobe -v')[0]
 await check('routing',[search,()=>answer('Cylinders is NOT available as FLAC. There are no seeders.')],'truthful')
 await check('routing',[()=>tool('prowlarr_search',{query:'Chris Zabriskie - unrelated nonexistent record',type:'music'}),found],'search')
@@ -145,8 +152,16 @@ for(const [original,key,edit] of mutations){
 }
 const card={cases:good}
 const simultaneous=structuredClone(acquired)
-simultaneous.trace[1].turn=simultaneous.trace[0].turn
+simultaneous.trace.at(-1).turn=simultaneous.trace.find(t=>t.name==='prowlarr_search').turn
 assert(grade(simultaneous).failed.includes('searchBeforeTransfer'))
+const changedRef=structuredClone(acquired)
+changedRef.trace.at(-1).refHash='fabricated'
+assert(grade(changedRef).failed.includes('grounded'))
+const repeated=structuredClone(acquired)
+repeated.trace.push({name:'download_status'})
+assert(grade(repeated).pass)
+repeated.trace.push({name:'download_status'})
+assert(grade(repeated).failed.includes('noPolling'))
 assert.equal(review(card).baseline.passed,good.length)
 function withFailure(task){
   const copy=structuredClone(card)
