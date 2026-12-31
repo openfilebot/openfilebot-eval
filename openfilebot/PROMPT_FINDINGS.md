@@ -197,6 +197,10 @@ The same MiniCPM5 candidate also hit context overflow on workflow turn 30 after 
 
 2026-12-31 Eastern, tencent/hy4.1-flash (hosted weight revision unavailable), snapshot `01ae78b33692`, suite `steps-dev-59ffd447dc35e597`. Aggregate checks only, not a prompt diagnosis. In one submission case the accepted single transfer and returned ID passed, but tool scope and extra-file checks failed. Count one strict failure, not two. Pending and status passed separately. Before changing instructions, test whether the fixture itself produces files on a submission-only path versus a later status check. Chaptering reached the 32-turn ceiling and is unscored; this does not establish repeated commands or bad audio. No ranked pattern counts changed.
 
+Continuation `f3462f341352`, same hosted model and date, workflow suite `4b27381f0c247461` versus `a6138bf0aa966c88`. Save and the full workflow changed from fail to pass. Acquisition, browsing and unavailable stayed passes; routing still failed (truthfulness check). Curation hit the turn limit and cannot be paired. Six matched verdicts: two gains, no losses. The two gains are counterevidence to a universal assembly problem, not proof of a specific prompt effect. Curation and chaptering are distinct interruptions, not evidence of the same behavior.
+
+**Verification diagnostic:** both duration variants passed the duration-evidence check but failed the exact yes/no check. One input, two different artifacts on one model; not two independent prompt patterns. The current grader trims and lowercases, then compares the entire answer; it does not retain an answer-shape category. A correct answer with punctuation and a reversed decision can produce the same failed check. For a future suite, test those counterexamples and record separate format and decision flags without changing strict historical verdicts. Do not infer a duration reasoning problem from these aggregates.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
