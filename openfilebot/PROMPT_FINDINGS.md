@@ -4,7 +4,16 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 ## Ranked patterns
 
-### 1. P02 · Supplied strings change during reproduction
+### 1. P06 · Declaring local inputs missing without inspecting the workspace
+
+**Evidence:** 2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`, two of two completed local-input scenarios on this model, one model, no repeats. Both autonomous tasks ended before any shell operation. The source inventories were present and intact; no MP3 was produced.
+
+- **Save:** After receiving the chaptering skill, it asked the listener for file paths, titles and timings despite a specified first track and locally inspectable sources.
+- **Curate:** It made eight catalog calls, then reported no eligible music and asked whether to change approach. The listener had delegated selection from music already present. Eight calls count as one scenario.
+- **Hypothesis:** The agent treats facts it has not inspected as information the user must supply. This differs from P01's isolated label omission. MiniCPM5 did inspect local files on save, though it did not finish. BlackBoxToolCall successfully used the catalog when the browse request actually called for it.
+- **Candidate instruction, not deployed:** “When the listener says the music is already here, inspect the local files and their metadata before searching elsewhere or asking for details.” Compare matched cases on local inspection, unnecessary clarification, correct scope and verified MP3 outcomes. Check that genuinely missing inputs still elicit a precise question and remote requests still use the tracker.
+
+### 2. P02 · Supplied strings change during reproduction
 
 **Evidence:** 2 distinct scenarios, 1 model. First seen 2026-12-30 Eastern. UniMerge 0.8B F16, weights `e9020ce7714f`, snapshot `4ea608643f52`, isolated `intent` and `order` probes. This is a within-model pattern, not yet a cross-model finding.
 
@@ -43,7 +52,13 @@ Target for a later controlled skill test: use workspace-relative paths and ident
 
 Offline replay with the installed tool and identical query returned one of four entries at limit 1 and included FLAC when widened to 25. The same model acquired the correct edition in a separate session after requesting the acquisition skill and omitting the limit. That changes several variables and does not prove the skill caused the improvement. Unlike G01, the routing evidence genuinely lacked the requested edition. Test a tool-description reminder to broaden a limited search before claiming absence; compare correct availability and abstention on matched seeded and unseeded cases.
 
+Counterexample for P05: in the unavailable scenario the same model omitted the one-result limit, correctly declined substitution and reached the right availability conclusion. See G02 for a distinct factual error in its explanation.
+
 ## Grader exceptions (excluded from prompt trends)
+
+### G02: Correct availability conclusion masks a false edition attribution
+
+2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`, autonomous unavailable task. One reviewed answer, one model, no repeats. The answer classified two numbered results as lossless; offline replay of the exact query against the unavailable fixture verified that one was MP3. The no-substitution decision and overall availability conclusion were correct, but the strict pass missed this detail. Preserve the verdict. For matched offline review, test result-number-to-format claims separately from availability and accept accurate answers that omit item numbers.
 
 ### G01: Distinct editions mistaken for contradictory availability
 
