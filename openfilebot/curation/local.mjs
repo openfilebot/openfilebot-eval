@@ -43,7 +43,7 @@ if(process.platform==='linux'){
   const instance=info?.loaded_instances.find(i=>i.id===key)
   if(!instance||instance.config.context_length!==16384)throw Error('Load '+key+' with 16384 context first')
   const hash=createHash('sha256')
-  for(const f of ['local.mjs','capabilities.mjs','interpret.mjs','coverage.mjs','reserve.mjs','reliability.mjs','native-audio.py','music.json','music.mjs','native.mjs','native-tools.mjs','transport.mjs','loop.mjs','mp3.py','confine.py'])
+  for(const f of ['local.mjs','continuation.mjs','capabilities.mjs','interpret.mjs','coverage.mjs','reserve.mjs','reliability.mjs','native-audio.py','music.json','music.mjs','native.mjs','native-tools.mjs','transport.mjs','loop.mjs','mp3.py','confine.py'])
     hash.update(readFileSync('curation/'+f))
   const version=hash.digest('hex').slice(0,12)
   const studio=join(homedir(),'.lmstudio')
@@ -58,6 +58,22 @@ if(process.platform==='linux'){
   const dir='results/local/'+version+'/'+model+'-'+sha256.slice(0,12)+(held?'/reserve':'')
   mkdirSync(dir,{recursive:true})
   const rows=[],unscored=[]
+  if(process.env.OFB_CONTINUE){
+    const {prior}=await import('./continuation.mjs')
+    const p=prior(model)
+    if(task||held||!p||p.dir!==process.env.OFB_CONTINUE||!p.dir.endsWith('-'+sha256.slice(0,12))||
+       p.saved&&(p.saved.sha256!==sha256||p.saved.engine!==identity.engine||p.saved.context!==identity.context))
+      throw Error('Incompatible continuation')
+    identity.previousSnapshot=p.dir
+    for(const row of p.saved?.cases??[]){
+      const path=dir+'/'+row.task+'.json'
+      if(!existsSync(path))save(path,{...row,sourceSnapshot:p.dir})
+    }
+    for(const id of p.unscored){
+      const path=dir+'/'+id+'.unscored.json'
+      if(!existsSync(path))save(path,{...identity,task:id,reason:p.reasons[id]})
+    }
+  }
   const stopped=()=>existsSync('LOCAL_STOP')||Date.now()>=Date.parse('2027-01-04T23:39:00-05:00')
   const check=()=>{if(stopped())throw Error('Local evaluation stopped')}
   // Avoid fetch's shorter header timeout. Each model call has its own deadline.
@@ -109,6 +125,9 @@ if(process.platform==='linux'){
       if(code===1&&truncated&&!row)return {unscored:'provider-length'}
       if(code!==0||row?.task!==id||row.model!==model)throw Error('Incomplete local evaluation; unscored')
       return row
+    }catch(e){
+      if(e.code==='LOCAL_TURN_TIMEOUT'&&!stopped())return {unscored:'turn-timeout'}
+      throw e
     }finally{child.stdin.destroy();child.kill()}
   }
   for(const c of manifest){

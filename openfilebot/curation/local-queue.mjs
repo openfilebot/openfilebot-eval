@@ -1,5 +1,6 @@
 // Windows supervisor for the bounded, device-only music pilot.
 import {randomInt} from 'node:crypto'
+import {prior} from './continuation.mjs'
 import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {existsSync,mkdirSync,writeFileSync,unlinkSync,appendFileSync,openSync,closeSync} from 'node:fs'
@@ -15,7 +16,7 @@ const end=Date.parse('2027-01-04T23:39:00-05:00')
 const stopped=()=>existsSync('LOCAL_STOP')||Date.now()>=end
 const lms=join(homedir(),'.lmstudio','bin','lms.exe')
 const planFile=dir+'/random-order.json'
-const clean=s=>String(s).replace(/[\r\n|]+/g,' ').slice(-350)
+const clean=s=>String(s).replace(/[\r\n|]+/g,' ').replace(/C:\\Users\\[^\\]+/ig,'~').replace(/for [^ ]+ exited/g,'exited').slice(-350)
 const loads=async()=> (await getModels()).flatMap(m=>m.loaded_instances.map(i=>i.id))
 function publish(plan){
   save(planFile,plan)
@@ -45,12 +46,23 @@ try{
   }
   for(const m of fresh)plan.push({key:m.key,tools:!!m.capabilities?.trained_for_tool_use,status:'queued'})
   if(!plan.length)throw Error('No local LLMs found')
+  if(process.argv.includes('--continue-missing')){
+    for(const entry of plan){
+      if(entry.status!=='unscored-error'||entry.continuation)continue
+      const p=prior(entry.key)
+      if(!p)continue
+      entry.note=p.unscored.map(t=>t+': '+p.reasons[t]).join(', ')
+      if(!p.missing.length){entry.status='partial';continue}
+      entry.continuation=p.dir
+      entry.status='queued'
+    }
+  }
   publish(plan)
   for(const entry of plan){
     if(stopped())break
     if(!['queued','loading','running','stopped'].includes(entry.status))continue
     const model=entry.key,key='eval-'+model
-    const mark=(status,note='')=>{
+    const mark=(status,note=entry.continuation?entry.note:'')=>{
       Object.assign(entry,{status,note,updated:new Date().toISOString()})
       publish(plan)
       state(status,model,'adaptive')
@@ -77,8 +89,12 @@ try{
       }
       if(stopped()){mark('stopped');break}
       mark('running')
-      const ok=run(process.execPath,['curation/local.mjs',model])
-      mark(stopped()?'stopped':ok?'finished':'unscored-error',ok?'':'Worker interrupted or incompatible; see queue.log')
+      const result=spawnSync(process.execPath,['curation/local.mjs',model],{windowsHide:true,stdio:['ignore',fd,fd],
+        env:{...process.env,OFB_CONTINUE:entry.continuation??''}})
+      if(stopped())mark('stopped')
+      else if(result.status===2)mark('partial',[entry.note,'See scorecard for unscored tasks'].filter(Boolean).join('; '))
+      else if(result.status===0)mark('finished')
+      else mark('unscored-error','Worker interrupted or incompatible; see queue.log')
     }finally{
       if((await loads()).includes(key))run(lms,['unload',key])
       if((await loads()).includes(key))throw Error('Previous model still loaded; refusing overlap')
