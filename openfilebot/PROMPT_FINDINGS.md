@@ -31,6 +31,12 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 - **Symptom:** Asked for two IDs from different artists, the model answered `2: Cylinder Two by Chris Z`. One recognizable selection, no second selection. The strict pair, grounding and diversity checks failed, but this does not show the model preferred two tracks by the same artist.
 - **Next test:** Check the stop reason and compare a compact ID table with the original catalog. Distinguish incomplete selection from output formatting before prescribing a prompt change. Keep separate from P02 unless the same intervention improves both.
 
+### P04: Repeated assembly attempts after a workspace mismatch
+
+2026-12-31 Eastern, autonomous save, MiniCPM5 weights `7a8d05af1f65`, snapshot `e15de66ab461`. One scenario in progress, one model, no independent repeats. The request was one ordered MP3 from two local tracks. The agent first targeted a script outside the writable workspace, then used a relative path. The same assembly command appeared on turns 9, 11 and 13; turn 25 repeated turn 16. These are within-session retries, not independent failures. It also inspected the installed chapter-tagging library and changed the script, evidence of some adaptation.
+
+Target for a later controlled skill test: use workspace-relative paths and identify a concrete change before rerunning an unsuccessful command. Compare unchanged retries and verified output on matched cases. The request log alone does not establish command exits, library errors or final outcome. Check the fixture and tool feedback before attributing the retries to the prompt.
+
 ## Grader exceptions (excluded from prompt trends)
 
 ### G01: Distinct editions mistaken for contradictory availability
