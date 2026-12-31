@@ -26,6 +26,8 @@ try {
   Check
   wslc exec -w $dest haven-mausbot node curation/transport.test.mjs
   Check
+  wslc exec -w $dest haven-mausbot node curation/reliability.test.mjs
+  Check
   wslc exec -w $dest haven-mausbot node curation/native.test.mjs
   Check
 } finally { Remove-Item -LiteralPath $archive -ErrorAction SilentlyContinue }

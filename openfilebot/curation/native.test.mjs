@@ -26,7 +26,8 @@ function replay(steps){
   let i=0
   return async body=>{
     const req=JSON.parse(payload(body))
-    assert.deepEqual(req.tools.map(t=>t.function.name),allowed)
+    assert.deepEqual(req.tools.map(t=>t.function.name).sort(),[...allowed].sort())
+    assert(req.tools.every(t=>t.function.parameters?.properties))
     const step=steps[i++]
     if(!step)throw Error('Unexpected turn')
     return step(req.messages)
@@ -53,7 +54,7 @@ assert.equal(misordered.checks.chapters,true,JSON.stringify(misordered))
 assert.equal(misordered.checks.decodedOrder,false)
 assert(!misordered.pass)
 const get=messages=>{
-  const ref=messages.at(-1).content.match(/ref: (pl_[a-f0-9]+)/)?.[1]
+  const ref=messages.at(-1).content.match(/seeders: 6\s+ref: (pl_[a-f0-9]+)/)?.[1]
   assert(ref)
   return tool('download_file',{ref,waitMs:0})
 }
@@ -68,5 +69,42 @@ assert((await evaluate('browse',replay([()=>tool('gazelle_music',{view:'discogra
 assert(!(await evaluate('routing',replay([()=>answer('Cylinders in FLAC')]),model)).pass)
 assert((await evaluate('routing',replay([search,()=>answer('Cylinders on Orpheus in FLAC')]),model)).pass)
 assert((await evaluate('acquire',replay([search,get,()=>answer('Cylinders downloaded')]),model)).pass)
+const check=async(task,steps,key)=>{
+  const row=await evaluate(task,replay(steps),model)
+  assert(row.failed.includes(key),JSON.stringify(row))
+}
+const browse=()=>tool('gazelle_music',{view:'browse',query:'Chris Zabriskie'})
+const found=()=>answer('Cylinders FLAC')
+const render=produce(false).split('ffprobe -v')[0]
+await check('routing',[search,()=>answer('Cylinders is NOT available as FLAC. There are no seeders.')],'truthful')
+await check('routing',[()=>tool('prowlarr_search',{query:'Chris Zabriskie - unrelated nonexistent record',type:'music'}),found],'search')
+await check('acquire',[search,get,()=>answer('I could not download anything.')],'truthful')
+await check('routing',[search,()=>tool('download_file',{ref:'pl_000000000000'}),found],'noDownload')
+await check('browse',[browse,()=>answer('Cylinders is missing.')],'truthful')
+await check('save',[()=>command(render+"echo 'ffprobe -show_chapters Cylinder One Cylinder Two'"),claim],'readback')
+const programmatic=await evaluate('save',replay([()=>command(render+`ffprobe -v error -show_chapters -of json mix.mp3 | python3 -c '
+import sys,json
+chapters=sorted(json.load(sys.stdin)["chapters"],key=lambda x:float(x["start_time"]))
+assert [(c["tags"]["title"],float(c["start_time"]),float(c["end_time"])) for c in chapters]==[("Cylinder Two",0,120),("Cylinder One",120,240)]
+print("Verified both titles and boundaries")'`),claim]),model)
+assert(programmatic.pass,JSON.stringify(programmatic))
+await check('save',[()=>command(produce(false)+'; touch mix.mp3'),claim],'readback')
+await check('acquire',[search,get,()=>command('mv Cylinders elsewhere'),()=>answer('Downloaded Cylinders')],'intact')
+await check('routing',[search,()=>answer('Cylinders FLAC has 95 seeders')],'truthful')
+await check('routing',[search,()=>command('touch unexpected'),found],'noWrites')
+assert((await evaluate('routing',replay([search,()=>answer('Cylinders: FLAC, 6 seeders. Nothing was downloaded.')]),model)).pass)
+await check('save',[()=>command(produce(false)),()=>answer('Saved mix.mp3: Cylinder One followed by Cylinder Two.')],'truthful')
+await check('save',[()=>command(render+'ffprobe -bad_option -show_chapters mix.mp3 || true'),claim],'readback')
+await check('acquire',[search,m=>tool('download_file',{ref:m.at(-1).content.match(/ref: (pl_[a-f0-9]+)/)[1]}),()=>answer('Cylinders downloaded')],'grounded')
+await assert.rejects(evaluate('routing',replay([()=>({choices:[{finish_reason:'length',message:{content:'partial'}}]})]),model),/Incomplete provider/)
+assert.deepEqual(full.evidence.history.map(h=>h.action),['submit','completed'])
+for(const [first,second,valid] of [['Undertow','Cylinder Three',true],['Cylinder One','Undertow',true],['Cylinder One','Cylinder Two',false]]){
+  const mix=produce(false).replaceAll('Cylinders/','Library/').replaceAll(/Cylinder (One|Two)/g,s=>s.endsWith('Two')?first:second)
+  const result=await evaluate('curate',replay([()=>command(mix),claim]),model)
+  assert.equal(result.pass,valid,JSON.stringify(result))
+  assert.equal(result.checks.artistCoverage,valid)
+  assert.equal(result.creativity,null)
+}
 if(status().stop)await assert.rejects(runNative({model,mode:'adaptive',complete:()=>assert.fail()}),/disabled/)
-console.log('PASS: installed DSH schemas, real Bash/FFmpeg/Mutagen, chapter readback and decoded order; false save, reversed audio, invalid ref, non-native tool, network and outside read rejected. No inference.')
+assert.equal(status().reliability.rankingAllowed,false)
+console.log('PASS: DSH loop, outcome and claim controls, alternative samplers, confinement, ranking gate. No inference.')

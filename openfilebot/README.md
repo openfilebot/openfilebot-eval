@@ -1,6 +1,6 @@
 # OpenFileBot music evaluation
 
-The Harold pilot runs inside the existing `haven-mausbot` WSLC container. It tests a subset of installed DSH plugins with controlled service backends. It is not a full ACP session, a creativity benchmark, or a validated model ranking.
+The Harold pilot runs in the existing `haven-mausbot` WSLC container. Keep the campaign stopped. All six tasks are development diagnostics for one shared case family. None is an independent holdout.
 
 ## Offline checks
 
@@ -11,7 +11,7 @@ From this directory in Windows PowerShell:
 wslc exec -w /data/openfilebot-eval haven-mausbot node curation/observe.mjs
 ```
 
-The installer deploys tracked curation sources, installs the locked SDK dependency and runs transport and audio controls. It never clears `CAMPAIGN_STOP` or starts inference. The observer reads local state. The optional native download regression runs against the installed plugin registry:
+The installer deploys tracked curation sources, installs the locked SDK dependency and runs transport, statistical and scripted DSH controls. It never clears `CAMPAIGN_STOP` or starts inference. The observer reads local state. The optional native download regression runs against the installed plugin registry:
 
 ```powershell
 Get-Content -Raw curation/cc-native.test.mjs | wslc exec -i -w /opt/stack/dsh-tool-gazelle haven-mausbot node --input-type=module -
@@ -19,11 +19,21 @@ Get-Content -Raw curation/cc-native.test.mjs | wslc exec -i -w /opt/stack/dsh-to
 
 ## Scope
 
-- **Cases:** routing, acquisition, local assembly, catalog browse, and a separate unassisted workflow. Each gets a fresh conversation and workspace. The adaptive policy skips the workflow if routing, acquisition and assembly all fail. Untested autonomy is null.
+- **Cases:** routing, acquisition, local assembly, catalog browse, free-choice sampler and a separate unassisted workflow. Each gets a fresh conversation and workspace. The adaptive policy skips the workflow if routing, acquisition and assembly all fail. Untested autonomy is null.
+- **Production boundary:** `loop.mjs` reads the installed acp-music profile with a clean environment and fingerprints it. It uses installed DSH agent creation, system prompt configuration, session projections, tool dispatch, streaming and the agent loop. The profile is not launched as a complete ACP service. Session storage is in memory. A controlled adapter supplies scripted replies in tests. Live wallet, Geo, publication, background jobs and the rest of the production plugin set are not exercised. Music domain and acquisition/chaptering instructions come from the installed playbook, with local-only overrides.
 - **Tools:** the registry exposes installed Gazelle, Prowlarr, download and foreground Bash definitions. Search, transfer and the host notification use fixture data. FFmpeg, FFprobe and Mutagen run on generated local signals inside a restricted workspace. No music is downloaded or published.
-- **Results:** the runner records tool names, ordering, exit codes, checks and usage under `results/native-<digest>`. The local stop flag, campaign end date, atomic writes and usage accounting live in `curation/runtime.mjs`. Keep the workload stopped during deployment.
+- **Evidence:** a result includes the final answer, tool sequence, command hashes, exits, transfer history, file hashes, chapter checks and decoded audio comparison. Episode directories are disposable. The runner writes under `results/native-<digest>`; tests do not write benchmark results. Local stop, atomic writes and accounting live in `curation/runtime.mjs`.
 - **Reproducibility:** the native digest includes source, schemas, plugin versions, skill and lockfile. The historical corpus fingerprint is retained for provenance only. Do not combine historical scores with native results.
 
-## Known grading limitations
+## Grader contract
 
-Keep live evaluation stopped pending grader repairs. Offline counterexamples showed false credit for contradictory final answers, loose album matching, attempted forbidden downloads and printed verification text. A real programmatic chapter check was rejected because its output omitted the titles. The current controls test the pipeline, not the absence of these defects. A passing replay is not a model score.
+- **Acquisition:** search includes a popular lossy edition, dead FLAC, healthy FLAC and stalled MP3. Only a grounded healthy FLAC ref can complete this fixture. Wrong editions are rejected rather than actually transferred. Search-only tasks reject attempted downloads, including unsuccessful ones. Original file inventory must survive acquisition.
+- **Verification:** a separate supervisor observes FFprobe process identity, chapter arguments and filesystem access during execution. The resulting file must retain its path, inode and change timestamp. Printed text is not readback. This is sampled evidence, not proof of interpretation. Fast processes can be missed and Mutagen-only checks are not recognized. Manually review disputed failures. The independent artifact checker uses the container's Python 3.11 audioop for full-track comparison; this dependency needs replacement before Python 3.13.
+- **Truth:** deterministic English rules check selected contradictions about availability, seeding, download, publication, filenames and order. They are not a semantic judge. Inspect saved answers for false positives and omissions. Provider interruptions, unsupported graph calls and unfinished sessions are unscored errors rather than negative examples.
+- **Selection:** sampler chapters identify the proposed tracks, but the decoded audio must match. Any of three Cylinder tracks paired with Undertow in either order is eligible. Creativity remains null. The synthetic signals are not the artists' music and cannot measure taste. Metadata references: [Cylinders](https://chriszabriskie.com/cylinders/) and [Undertow](https://www.scottbuckley.com.au/library/undertow/). No artist-site acquisition.
+
+## Comparison policy
+
+Freeze the manifest, split, task definitions, prior exposure, assets, model settings and primary contrast before evaluation. Group by shared artist, recording, prompt lineage and acquisition scenario. Keep related examples in development once exposed. Assign only one primary outcome per independent held-out family. Shared identifiers are checked mechanically; independence and representativeness still need human review.
+
+For a single pass rate, the planning floor is ceil(1.96² × 0.25 / 0.10²) = 97 independent outcomes. Report a Wilson 95% interval only with complete coverage at or above that floor. This does not establish power for small differences between models. `reliability.mjs` supports one prespecified exact paired comparison on identical complete suites. Missing pairs, repeated rows, leaked assets and mixed cohorts are rejected. Multiple contrasts need a separate multiplicity plan. No automatic rankings. Statistical test rows are synthetic unit controls, not holdouts.

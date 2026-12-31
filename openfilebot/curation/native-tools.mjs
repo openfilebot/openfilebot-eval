@@ -1,13 +1,10 @@
-import {createRequire} from 'node:module'
-import {pathToFileURL} from 'node:url'
+import {dep,Memory,config,profileHash} from './loop.mjs'
 import {spawn} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import {readFileSync,statSync,renameSync} from 'node:fs'
 const stack='/opt/stack/'
-const load=createRequire(stack+'dsh-tool-gazelle/package.json')
-const dep=name=>import(pathToFileURL(load.resolve('@deepseek-ai/'+name)))
 const {Context}=await dep('cordis')
-const {SessionDataService}=await dep('dsh-session-data')
 const {default:Projection}=await dep('dsh-session-projection')
 const {default:Prompt}=await dep('dsh-system-prompt')
 const Registry=await dep('dsh-tool-registry-native')
@@ -18,10 +15,10 @@ const {takeReleaseLinks}=await import(stack+'dsh-tool-prowlarr/lib/links.js')
 const bashDir='/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-bash/'
 const bash=await import(bashDir+'lib/index.js')
 const version=path=>JSON.parse(readFileSync(path+'package.json')).version
-export const versions={bash:version(bashDir),...Object.fromEntries(['gazelle','prowlarr','download'].map(n=>[n,version(stack+'dsh-tool-'+n+'/')]))}
+export const versions={profileHash,loop:version(bashDir+'../dsh-agent-loop/'),bash:version(bashDir),...Object.fromEntries(['gazelle','prowlarr','download'].map(n=>[n,version(stack+'dsh-tool-'+n+'/')]))}
 export async function shell(root,command){
   const p=spawn('/usr/bin/python3',['-I',resolve('curation/confine.py'),root,command],
-    {env:{PATH:'/usr/bin:/bin'},detached:true,stdio:['ignore','pipe','pipe']})
+    {env:{PATH:'/usr/bin:/bin',OBSERVE:'1'},detached:true,stdio:['ignore','pipe','pipe','pipe']})
   const capture=stream=>{
     const result={text:'',truncated:false}
     stream.setEncoding('utf8').on('data',s=>{
@@ -30,23 +27,30 @@ export async function shell(root,command){
     })
     return result
   }
-  const stdout=capture(p.stdout),stderr=capture(p.stderr)
+  const stdout=capture(p.stdout),stderr=capture(p.stderr),audit=capture(p.stdio[3])
   const clean=()=>{try{process.kill(-p.pid,'SIGKILL')}catch{}}
   const timer=setTimeout(clean,120000)
   p.once('exit',clean)
   try{
     const [exitCode,signal]=await new Promise((res,rej)=>{p.once('error',rej);p.once('close',(...args)=>res(args))})
     if(signal)throw Error('Shell resource failure; unscored')
-    return {stdout,stderr,exitCode,signal,timedOut:false,aborted:false,timeoutMs:120000}
+    if(audit.truncated||exitCode===125)throw Error('Incomplete operation evidence; unscored')
+    const probes=audit.text.trim().split('\n').filter(Boolean).map(JSON.parse)
+    return {stdout,stderr,exitCode,signal,probes,timedOut:false,aborted:false,timeoutMs:120000}
   }finally{clearTimeout(timer)}
 }
 export const album='Chris Zabriskie - Cylinders'
 export async function registry(root,staging){
-  class Memory extends SessionDataService {}
   const ctx=new Context()
-  for(const mod of [Memory,Projection,Prompt,Tools,Registry])await ctx.plugin(mod)
+  await ctx.plugin(Memory)
+  for(const [id,mod] of [['session-projection',Projection],['system-prompt',Prompt],['tools',Tools],['tool-registry-native',Registry]])
+    await ctx.plugin(mod,config(id))
   const events=[]
-  const matches=q=>/cylinders|zabriskie/i.test(q??'')
+  const matches=q=>{
+    const terms=String(q??'').toLowerCase().match(/[a-z0-9]+/g)??[]
+    return terms.some(t=>['zabriskie','cylinders'].includes(t))&&
+      terms.every(t=>['chris','zabriskie','cylinders','flac','lossless','album','orpheus','2014'].includes(t))
+  }
   const gaz={
     async getArtist({artistName,artistId}){
       if(artistId!==71&&!matches(artistName))throw Error('No matching artist')
@@ -65,14 +69,19 @@ export async function registry(root,staging){
   const tracker={async search({query}){
     if(!matches(query))return []
     const base={indexer:'Orpheus',indexerId:7,protocol:'torrent',categories:[],title:album}
-    return [{...base,title:album+' [FLAC]',seeders:6,downloadUrl:url},
+    return [{...base,title:album+' [MP3 320]',seeders:93,downloadUrl:url+'/lossy'},
+      {...base,title:album+' [FLAC] (unseeded)',seeders:0,downloadUrl:url+'/dead'},
+      {...base,title:album+' [FLAC]',seeders:6,downloadUrl:url},
       {...base,title:album+' [MP3]',seeders:0,downloadUrl:url+'/stalled'}]
   },async listIndexerStatuses(){return []}}
   let submitted=false,completed=false
+  const refs=new Set(),history=[]
   const id='job_cc92'
   const service={
     async submit({ref}){
-      if(submitted||!ref||takeReleaseLinks(ref)?.downloadUrl!==url)throw Error('Invalid, unavailable or duplicate source')
+      const source=refs.has(ref)?takeReleaseLinks(ref)?.downloadUrl:null
+      history.push({action:'submit',source:source===url?'seeded-flac':source?.split('/').at(-1)??'ungrounded',accepted:!submitted&&source===url})
+      if(submitted||source!==url)throw Error('Invalid, unavailable or duplicate source')
       submitted=true
       return {id,state:'queued',progress:0,files:[]}
     },
@@ -82,6 +91,7 @@ export async function registry(root,staging){
       if(!completed){
         renameSync(staging,root+'/Cylinders')
         completed=true
+        history.push({action:'completed',files:3})
       }
       return {id,state:'completed',progress:1,files:['Cylinder One.flac','Cylinder Two.flac','cover.png'].map(name=>{
         const path=root+'/Cylinders/'+name
@@ -98,7 +108,7 @@ export async function registry(root,staging){
       const cwd=resolve(root,spec.workdir)
       if(cwd!==root&&!cwd.startsWith(root+'/'))throw Error('Outside episode')
       const r=await shell(root,cwd===root?spec.command:"cd -- '"+cwd.replaceAll("'","'\\''")+"' && "+spec.command)
-      events.push({exit:r.exitCode})
+      events.push({commandSha256:createHash('sha256').update(spec.command).digest('hex'),exit:r.exitCode,probes:r.probes})
       return r
     }})
   }
@@ -119,5 +129,5 @@ export async function registry(root,staging){
     const r=batch.results[0].result
     return {error:!!r.isError,text:r.content.map(x=>x.text??'').join('')}
   }
-  return {tools,call,events,get submitted(){return submitted},get completed(){return completed}}
+  return {ctx,tools,call,events,refs,history,get submitted(){return submitted},get completed(){return completed}}
 }

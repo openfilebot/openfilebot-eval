@@ -57,8 +57,16 @@ def verify(path,rows):
     }
     pcm=array.array('h',subprocess.check_output(['ffmpeg','-v','error','-xerror','-i',str(path),'-map','0:a:0','-f','s16le','-ar',str(rate),'-ac','1','-']))
     def present(t,start):
-        data=pcm[(start//1000+1)*rate:(start//1000+1)*rate+rate//5]
-        return abs(sum(v*math.sin(math.tau*frequency(t)*i/rate) for i,v in enumerate(data)))>1000*rate//5
+        # Compare the complete decoded track against the known source, not a
+        # single excerpt that might miss silence or substituted audio.
+        import audioop
+        begin=start//1000*rate
+        data=pcm[begin:begin+t['seconds']*rate].tobytes()
+        reference=signal(t)*(t['seconds']//4)
+        if len(data)!=len(reference): return False
+        gain=audioop.findfactor(data,reference)
+        error=audioop.add(data,audioop.mul(reference,2,-gain),2)
+        return gain>.15 and audioop.rms(error,2)<.25*audioop.rms(data,2)
     checks['decodedOrder']=len(pcm)==seconds*rate and all(present(t,x[1]) for t,x in zip(rows,expected))
     return dict(verified=all(checks.values()),checks=checks,ids=[t['id'] for t in rows],seconds=seconds,
         chapters=[dict(number=k,startMs=s,endMs=e,title=n,artist=a) for k,s,e,n,a in cues],
