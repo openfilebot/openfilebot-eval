@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs'
 import {isDeepStrictEqual} from 'node:util'
 import {manifest,grade} from './music.mjs'
+import {summarize} from './capabilities.mjs'
 
 export function review(baseline,candidate){
   const suite=baseline.cases[0]?.suite
@@ -9,15 +10,17 @@ export function review(baseline,candidate){
     if(!suite||cases.length!==manifest.length||new Set(cases.map(r=>r.task)).size!==manifest.length)
       throw Error('Expected one result per task; incomplete or duplicate scorecard')
     const model=cases[0].model
-    const failed={}
+    const failed={},diagnostics={},verified=[]
     for(const row of cases){
       if(!model||row.suite!==suite||row.model!==model)throw Error('Mixed models or incompatible suites')
       const score=grade(row)
       if(!isDeepStrictEqual(score.checks,row.checks)||!isDeepStrictEqual(score.failed,row.failed)||score.pass!==row.pass)
         throw Error('Saved verdict disagrees with evidence: '+row.task)
+      diagnostics[row.task]=score.diagnostic
+      verified.push({...row,diagnostic:score.diagnostic})
       if(!score.pass)failed[row.task]=score.failed
     }
-    return {model,passed:cases.length-Object.keys(failed).length,failed}
+    return {model,passed:cases.length-Object.keys(failed).length,failed,diagnostics,capabilities:summarize(verified)}
   }
   const before=verify(baseline)
   if(!candidate)return {suite,total:manifest.length,baseline:before}

@@ -7,19 +7,18 @@ import {createInterface} from 'node:readline'
 import {createHash} from 'node:crypto'
 import {existsSync,readFileSync,mkdirSync,appendFileSync,createReadStream} from 'node:fs'
 import {manifest,screened} from './music.mjs'
-import {steps,probe} from './steps.mjs'
+import {summarize} from './capabilities.mjs'
 import {save} from './runtime.mjs'
 import {payload,guardLocalTurn} from './transport.mjs'
 const [model,task]=process.argv.slice(2)
-if(!/^[a-z0-9-]+$/.test(model??'')||task&&task!=='steps'&&!steps.includes(task)&&!manifest.some(c=>c.task===task))throw Error('Invalid local model or task')
+if(!/^[a-z0-9-]+$/.test(model??'')||task&&!manifest.some(c=>c.task===task))throw Error('Invalid local model or task')
 const prefix='OFB:'
 if(process.platform==='linux'){
   const {evaluate}=await import('./native.mjs')
   const input=createInterface({input:process.stdin})[Symbol.asyncIterator]()
   const send=data=>console.log(prefix+JSON.stringify(data))
   try{
-    const execute=steps.includes(task)?probe:evaluate
-    const row=await execute(task,async body=>{
+    const row=await evaluate(task,async body=>{
       send({request:JSON.parse(payload(body,model))})
       const line=await input.next()
       if(line.done)throw Error('Local bridge disconnected')
@@ -35,7 +34,7 @@ if(process.platform==='linux'){
   const instance=info?.loaded_instances.find(i=>i.id===key)
   if(!instance||instance.config.context_length!==16384)throw Error('Load '+key+' with 16384 context first')
   const hash=createHash('sha256')
-  for(const f of ['local.mjs','steps.mjs','music.json','music.mjs','native.mjs','native-tools.mjs','transport.mjs','loop.mjs','mp3.py','confine.py'])
+  for(const f of ['local.mjs','capabilities.mjs','music.json','music.mjs','native.mjs','native-tools.mjs','transport.mjs','loop.mjs','mp3.py','confine.py'])
     hash.update(readFileSync('curation/'+f))
   const version=hash.digest('hex').slice(0,12)
   const studio=join(homedir(),'.lmstudio')
@@ -98,32 +97,6 @@ if(process.platform==='linux'){
       return row
     }finally{child.stdin.destroy();child.kill()}
   }
-  // The routing phase is the entry point for the original supervisor too.
-  // Isolated probes always run before screening, never as hints in a full session.
-  if(!task||task==='routing'||task==='steps'||steps.includes(task)){
-    const diagnostic=dir+'/steps'
-    mkdirSync(diagnostic,{recursive:true})
-    const cases=[],unscored=[]
-    for(const id of steps){
-      if(steps.includes(task)&&id!==task)continue
-      check()
-      const path=diagnostic+'/'+id+'.json'
-      try{
-        const row=existsSync(path)?JSON.parse(readFileSync(path)):await run(id)
-        if(row.task!==id||row.model!==model||cases.length&&cases[0].suite!==row.suite)throw Error('Diagnostic checkpoint mismatch')
-        if(!existsSync(path))save(path,row)
-        cases.push(row)
-        console.log(model,id,row.pass?'PASS':row.failed,row.metrics)
-      }catch(e){
-        check()
-        console.error('UNSCORED',model,id,e.message)
-        unscored.push(id)
-        if(e.code==='ECONNREFUSED'||/checkpoint mismatch/.test(e.message))throw e
-      }
-      if(!steps.includes(task))save(dir+'/diagnostics.json',{...identity,expected:steps.length,unscored,
-        cases:cases.map(({evidence,...score})=>score)})
-    }
-  }
   for(const c of manifest){
     if(task&&task!==c.task)continue
     check()
@@ -134,6 +107,6 @@ if(process.platform==='linux'){
     save(path,row)
     rows.push(row)
     console.log(model,c.task,row.pass?'PASS':row.failed)
-    save(dir+'/scorecard.json',{...identity,cases:rows})
+    save(dir+'/scorecard.json',{...identity,cases:rows,capabilities:summarize(rows)})
   }
 }

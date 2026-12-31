@@ -23,7 +23,7 @@ function inventory(root){
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const definitions=async()=>JSON.stringify((await registry('/nonexistent')).tools)
 const pinned=await definitions()
-const id=digest(JSON.stringify([versions,pinned,skill,...['music.json','music.mjs','reliability.mjs','loop.mjs','native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','runtime.mjs','transport.mjs'].map(f=>read('curation/'+f))])).slice(0,16)
+const id=digest(JSON.stringify([versions,pinned,skill,...['music.json','music.mjs','capabilities.mjs','reliability.mjs','loop.mjs','native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','runtime.mjs','transport.mjs'].map(f=>read('curation/'+f))])).slice(0,16)
 export const scoreDir='results/native-'+id
 const json=p=>existsSync(p)?JSON.parse(read(p)):null
 const checker=read('curation/mp3.py')
@@ -35,9 +35,15 @@ if len(files)!=1 or files[0].is_symlink() or not files[0].is_file():
     print('{}')
 else:
     library={r['title']:r for r in ${JSON.stringify(catalog)}}
-    chapters_in_file=sorted(ID3(files[0]).getall('CHAP'),key=lambda x:x.start_time)
-    if len(chapters_in_file)!=2:
-        print('{}')
+    from mutagen.id3 import ID3NoHeaderError
+    try: tags=ID3(files[0])
+    except ID3NoHeaderError: tags=ID3()
+    chapters_in_file=sorted(tags.getall('CHAP'),key=lambda x:x.start_time)
+    if len(chapters_in_file)!=2 or any(str(c.sub_frames.get('TIT2')) not in library for c in chapters_in_file):
+        info=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_format','-show_streams',str(files[0].resolve())]))
+        audio=[s['codec_name'] for s in info['streams'] if s['codec_type']=='audio']
+        print(json.dumps(dict(partial=dict(singleMp3=audio==['mp3'] and info['format']['format_name']=='mp3',
+            cover=any(x.type==3 and x.data==png() for x in tags.getall('APIC')),chapters=False))))
         raise SystemExit
     selected=[library[str(c.sub_frames.get('TIT2'))] for c in chapters_in_file]
     report=verify(files[0],selected)
@@ -105,6 +111,7 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         if(!entry.error&&entry.name==='gazelle_music'&&/groupId: 81|Chris Zabriskie[^\n]*Cylinders|Cylinders[^\n]*FLAC/i.test(text))browse=true
         if(!entry.error&&entry.name==='prowlarr_search'&&entry.music){
           for(const hit of text.matchAll(/ref: (pl_[a-f0-9]+)/g))api.refs.add(hit[1])
+          entry.observedRefs=[...text.matchAll(/ref: (pl_[a-f0-9]+)/g)].map(hit=>digest(hit[1]))
           entry.healthyRefs=[...text.matchAll(/Cylinders \[FLAC\]\s+indexer: Orpheus [^\n]*seeders: 6\s+ref: (pl_[a-f0-9]+)/g)]
             .map(hit=>digest(hit[1]))
           if(entry.healthyRefs.length)search='seeded'
@@ -113,7 +120,7 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
       }
       cursor=request.messages.length
       if(api.submitted&&!notification){
-        notification={index:messages.length,content:await api.wake()}
+        notification={turn:turns+1,index:messages.length,content:await api.wake()}
         if(!api.completed)throw Error('Download fixture failed; unscored')
         sources=inventory(root)
       }
@@ -138,7 +145,7 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
       return choice.message
     })
     const file=order||kind==='sampler'?await inspect(root):null
-    const evidence={final,files:inventory(root),sources,history:api.history,operations:api.events,file,search,browse}
+    const evidence={final,files:inventory(root),sources,history:api.history,operations:api.events,file,search,browse,completionTurn:notification?.turn??null}
     const row={suite:id,task,model,turns,usage,trace,evidence}
     return {...row,...grade(row)}
   }finally{close()}

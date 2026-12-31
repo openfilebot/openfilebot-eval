@@ -1,3 +1,4 @@
+import {diagnose} from './capabilities.mjs'
 import {readFileSync} from 'node:fs'
 
 export const rows=[2,1].map(i=>({id:String(i),recording:i,title:i===1?'Cylinder One':'Cylinder Two',artist:'Chris Zabriskie',seconds:120}))
@@ -135,5 +136,5 @@ export function grade({task,trace,evidence}){
     }
   }
   const failed=Object.keys(checks).filter(k=>!checks[k])
-  return {checks,failed,pass:!failed.length,creativity:null}
+  return {checks,failed,pass:!failed.length,creativity:null,diagnostic:diagnose({kind,order},trace,evidence,checks)}
 }
