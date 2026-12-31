@@ -116,7 +116,7 @@ Target the grader, not the prompt. Test edition-specific claims against observed
 
 Second context exhaustion on 2026-12-31 Eastern: BugioVision weights `b4948e7615b9`, snapshot `b4c17eb5d90a`, save turn 3. Two chaptering requests preceded a length stop at 4,585 input plus 11,799 completion tokens. No completed save verdict. The duplicate requests alone do not explain the exhaustion. Two distinct scenarios and two models now exhibit this infrastructure boundary, with no same-input repeats. Acquisition completed on BugioVision at the same context size.
 
-UniMerge `e9020ce7714f`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern: save and browse ended with provider length on turn one at 16,382 and 16,384 total tokens respectively, without structured calls. Across the original and continuation snapshots, four length stops span three distinct scenarios and two models with no same-input repeats. The same weights completed curate with five structured calls. Keep these stops unscored, not evidence that the model chose the wrong tool or failed to inspect local files.
+UniMerge `e9020ce7714f`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern: save, browse and unavailable ended with provider length on turn one at 16,382, 16,384 and 16,384 total tokens respectively, without structured calls. Across the original and continuation snapshots, five length stops span four distinct scenarios and two models with no same-input repeats. The same weights completed curate with five structured calls. Keep these stops unscored: they establish neither a wrong tool choice nor an incorrect availability conclusion.
 
 ## How to update this log
 
