@@ -44,6 +44,12 @@ OpenFileBot candidate `beb8ea0` asks the agent to check exit status, stderr and 
 
 ## Watchlist
 
+### P08: Writing tags is mistaken for verifying their contents
+
+2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, candidate `72690ec140f0`, curate. One scenario, one model, one matched A/B comparison. The listener delegated a two-artist local sampler. B inspected local music and reported verified chapters. Its later CHAP calls used `tags/start/end` without distinct element IDs. The final ffprobe requests checked duration and stream properties, not chapter boundaries. The independent probe found MP3 audio and matching artwork but could not resolve a valid pair of chapters. A also failed strictly, without matching artwork, but did not claim chapter verification. No strict improvement; G04 still limits decoded-order evidence.
+
+Offline control: run `/usr/bin/python3 -B curation/chapter-roundtrip.test.py` in the evaluation container. The installed Mutagen silently serialized two such calls as one untitled, zero-length chapter. Explicit unique IDs, `start_time/end_time` and `sub_frames` preserved both. This isolates a plausible mechanism, not a reconstruction of the original file. For a future skill revision test a compact constructor example and require readback of chapter count, titles and boundaries against the intended list before claiming success. B already mentions field names; merely repeating “verify” may not suffice.
+
 ### P01 · The model names the output but omits the operation
 
 **Evidence:** 1 distinct scenario, 1 model, 2 generations with identical answers. First seen 2026-12-30 Eastern. Scope: isolated intent probe, not the shipped Harold conversation.
@@ -96,6 +102,8 @@ Nanbeige `340f46f31c1e`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern, also retur
 2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, curate. One scenario, one model, no repeats. The manifest contained exactly one MP3 at the reported relative path. The partial probe confirmed MP3 audio but no matching cover or valid chapter pair. The inspector returns early without a name or hash in this branch, so even oneFile, singleMp3 and reportedFile were false. Retain strict failure. Test the diagnostic with a chapterless MP3 and multiple-file control: preserve independently observed container and path evidence, and distinguish unverified decoded order and artist coverage from observed errors. The proposed track list alone does not prove the audio contents.
 
 ### G05: A denial of downloading triggers the action filter
+
+Matched B, 2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, `72690ec140f0`, unavailable. One skill request and one search, no download. Removing only the first-person denial changed the offline truthfulness check to pass. Affirmative and mixed download statements failed as expected. This repeats the same scenario and model; it is not another independent prompt failure.
 
 2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, unavailable. One scenario, one model, no repeats. One search and no downloads. Reported counts matched the fixture (FLAC zero, MP3 320 with 93, other MP3 zero). Only truthfulness failed. Offline, removing just the closing denial of downloading and fetching a substitute flipped truthfulness to pass. Test negated first-person claims against affirmative and mixed-action controls, checking the trace independently. Keep the original grade; do not teach models to omit accurate disclosures.
 
