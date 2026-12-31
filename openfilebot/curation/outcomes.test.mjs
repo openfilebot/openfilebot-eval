@@ -33,6 +33,20 @@ assert.equal(save({...row,evidence:{...row.evidence,file:wrong}}).objective.stat
 const badReport=save({...row,checks:{...checks,truthful:false}})
 assert.equal(badReport.reporting.status,'fail')
 assert.equal(badReport.objective.status,'pass')
+const sampler=(artifact,overrides={})=>outcomes(manifest,[{...row,task:'curate',
+  checks:{...checks,artistCoverage:true,...overrides},evidence:{...row.evidence,file:artifact}}]).tasks.curate
+const pair={...file,selection:['1','4']}
+const mismatch=sampler({...pair,checks:{...audio,decodedOrder:false}})
+assert.equal(mismatch.selection.status,'pass')
+assert.equal(mismatch.audio.status,'fail')
+assert.equal(mismatch.decodedSelection.status,'not_observed')
+assert.equal(sampler(pair).decodedSelection.status,'pass')
+assert.equal(sampler(pair).mixQuality.status,'not_observed')
+assert.equal(sampler({...pair,selection:['1','2']},{artistCoverage:false}).decodedSelection.status,'fail')
+assert.equal(sampler(pair,{oneFile:false}).decodedSelection.status,'not_observed')
+assert.equal(sampler({partial:{singleMp3:true}}).selection.status,'not_observed')
+assert.equal(outcomes(manifest,[],['curate']).totals.decodedSelection.unscored,1)
+assert.equal(outcomes(manifest,[]).totals.mixQuality.missing,1)
 const absent={task:'acquire',pass:false,checks:{...checks,noDuplicate:true,completed:false,intact:false}}
 const failedTransfer=outcomes(manifest,[absent]).tasks.acquire
 assert.equal(failedTransfer.constraints.status,'not_observed')

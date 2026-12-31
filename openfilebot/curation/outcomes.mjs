@@ -32,6 +32,14 @@ function project(spec,row){
       [selection]:selected?c[selection]:null}
     if(e.file?.checks&&files.length===1)core.fileIdentity=c.oneFile
     if(spec.arc)core.briefFit=selected&&probe.decodedOrder?c.briefFit:null
+    if(spec.kind==='sampler'){
+      // Two artist names in CHAP frames describe a proposal, not what was heard.
+      // A mismatch leaves actual diversity unknown, not necessarily absent.
+      const verified=selected&&c.oneFile===true&&probe.singleMp3===true&&probe.decodedOrder===true
+      outcome.selection=group({artistCoverage:selected?c.artistCoverage:null})
+      outcome.decodedSelection=group({artistCoverage:verified?c.artistCoverage:null})
+      outcome.mixQuality={status:'not_observed',reason:'No independent listening assessment'}
+    }
     outcome.audio=group(core)
     outcome.metadata=group({cover:probe?.cover,chapters:probe?.chapters,
       orderedTOC:probe?.orderedTOC,probe:probe?.probe})
@@ -62,6 +70,7 @@ export function outcomes(plan,rows,unscored=[]){
     tasks[spec.task]=entry
     const keys=['objective','reporting','constraints']
     if(['local','sampler','workflow'].includes(spec.kind))keys.push('audio','metadata')
+    if(spec.kind==='sampler')keys.push('selection','decodedSelection','mixQuality')
     if(['catalog','search','no-seeds'].includes(spec.kind))keys.push('retrieval')
     for(const key of keys){
       const counts=totals[key]??={eligible:0,pass:0,fail:0,not_observed:0,unscored:0,missing:0}

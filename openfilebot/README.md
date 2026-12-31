@@ -44,6 +44,8 @@ Local comparisons also separate reported engine names and reject incomplete loca
 
 ### Diagnostic evidence and limits
 
+For sampler tasks, compare `selection` (artist diversity inferred from chapter labels) with `decodedSelection` (the same constraint checked only after the file identity, MP3 format and decoded recordings agree). Wrong audio fails the audio check but does not prove that the actual artists were identical. Neither measure evaluates transitions or taste. Without an independent listening assessment, `mixQuality` remains unobserved.
+
 New snapshots retain the displayed result number, format and seeder count from each successful music search. The offline `claimAudit` flags explicit count or numbered-format conflicts and download denials. It does not infer results that were not returned. Missing old evidence, ambiguous result numbers and unsupported phrasing are not proof of correctness. An empty claims array means nothing was parsed, not that the answer was accurate. Counts are mentions, not independent tasks. The audit never changes a verdict.
 
 For new inspected MP3s, `inspection` distinguishes missing artwork, non-front artwork, front artwork with different bytes and an exact match. Different bytes do not establish a visual difference. It records chapter counts, table-of-contents agreement and signed timing offsets in milliseconds relative to the selected recordings, not the listener's requested order. Decoded order and requested selection remain separate checks. Old cards without these observations return null. Changing evidence capture creates a new suite ID; do not silently pool it with older cards.
