@@ -11,6 +11,7 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 - **Save:** After receiving the chaptering skill, it asked the listener for file paths, titles and timings despite a specified first track and locally inspectable sources.
 - **Sagui save:** It correctly restated the order and outlined conversion and verification after loading chaptering, but claimed it lacked file access and asked for locations without checking. This distinguishes a missing first action from a misunderstood output.
 - **Curate:** It made eight catalog calls, then reported no eligible music and asked whether to change approach. The listener had delegated selection from music already present. Eight calls count as one scenario.
+- **Sagui curate (unscored, outside the completed-session count):** For the same local sampler request, all 32 turns called remote-service fixtures: six Gazelle and 26 Prowlarr calls, no shell inspection. One argument set appeared 20 times. This is one interrupted session, not 20 independent observations. The runner proceeded to the next task. Test whether a workspace-first instruction also prevents repeated searches in the wrong scope.
 - **Hypothesis:** The agent treats facts it has not inspected as information the user must supply. This differs from P01's isolated label omission. MiniCPM5 did inspect local files on save, though it did not finish. BlackBoxToolCall successfully used the catalog when the browse request actually called for it.
 - **Candidate instruction, not deployed:** “When the listener says the music is already here, inspect the local files and their metadata before searching elsewhere or asking for details.” Compare matched cases on local inspection, unnecessary clarification, correct scope and verified MP3 outcomes. Check that genuinely missing inputs still elicit a precise question and remote requests still use the tracker.
 
@@ -66,6 +67,8 @@ Test an acquisition-skill reminder to broaden failed track queries to the artist
 ### G03: Correct catalog facts versus required routing
 
 2026-12-31 Eastern, Sagui weights `5d95a5c324ea`, snapshot `3bd745f68590`, routing. One case, one model. Offline replay of the exact Gazelle query confirmed the reported format and seeder count. The installed media policy directs indexed-release searches to Prowlarr, so keep the strict routing failure. Distinguish this from unsupported reporting or inability to discover any tool. Review whether the diagnostic should credit grounded catalog facts separately from compliance with the required route.
+
+Contrast: Sagui's unavailable task on the same snapshot also used Gazelle alone, but replay returned artist statistics, not a named release or its format. The conclusion matched the fixture and no substitute was downloaded, yet the evidence did not establish a release-specific match. Do not automatically credit all Gazelle calls. Separately check artist-level statistics, release-specific evidence and route compliance.
 
 ### G02: Correct availability conclusion masks a false edition attribution
 
