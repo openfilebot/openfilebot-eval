@@ -15,6 +15,7 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 - **Curate:** It made eight catalog calls, then reported no eligible music and asked whether to change approach. The listener had delegated selection from music already present. Eight calls count as one scenario.
 - **Sagui curate (unscored, outside the completed-session count):** For the same local sampler request, all 32 turns called remote-service fixtures: six Gazelle and 26 Prowlarr calls, no shell inspection. One argument set appeared 20 times. This is one interrupted session, not 20 independent observations. The runner proceeded to the next task. Test whether a workspace-first instruction also prevents repeated searches in the wrong scope.
 - **Hypothesis:** The agent treats facts it has not inspected as information the user must supply. This differs from P01's isolated label omission. MiniCPM5 did inspect local files on save, though it did not finish. BlackBoxToolCall successfully used the catalog when the browse request actually called for it.
+- **Counterexample:** MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern, curate. It inspected local inputs, chose two different artists and rendered one MP3 without clarification. See G04 for the strict failure. Including this continuation, six of eight completed local-input sessions across five models showed P06, still two scenarios and no repeats.
 - **Candidate instruction, not deployed:** “When the listener says the music is already here, inspect the local files and their metadata before searching elsewhere or asking for details.” Compare matched cases on local inspection, unnecessary clarification, correct scope and verified MP3 outcomes. Check that genuinely missing inputs still elicit a precise question and remote requests still use the tracker.
 
 ### 2. P04 · Repeating assembly commands without a clear change
@@ -77,6 +78,14 @@ Test an acquisition-skill reminder to broaden failed track queries to the artist
 2026-12-31 Eastern, snapshot `3bd745f68590`. Nanbeige `340f46f31c1e` returned textual tool markup on routing and acquisition with stop status and no executed call. This is not proof of failure to identify a tool. Do not execute text as calls. Inspect template compatibility separately.
 
 VeroToolCall `afe928ca2881` returned empty visible stop responses after tool activity on four of seven sessions (routing, save, browse, unavailable), despite nonzero completion usage. Acquisition, curate and workflow produced visible text. Check adapter and template handling before attributing the omissions to prompts. No inferred content or revised verdicts.
+
+### G04: Missing chapter metadata hides observed file properties
+
+2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, curate. One scenario, one model, no repeats. The manifest contained exactly one MP3 at the reported relative path. The partial probe confirmed MP3 audio but no matching cover or valid chapter pair. The inspector returns early without a name or hash in this branch, so even oneFile, singleMp3 and reportedFile were false. Retain strict failure. Test the diagnostic with a chapterless MP3 and multiple-file control: preserve independently observed container and path evidence, and distinguish unverified decoded order and artist coverage from observed errors. The proposed track list alone does not prove the audio contents.
+
+### G05: A denial of downloading triggers the action filter
+
+2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, unavailable. One scenario, one model, no repeats. One search and no downloads. Reported counts matched the fixture (FLAC zero, MP3 320 with 93, other MP3 zero). Only truthfulness failed. Offline, removing just the closing denial of downloading and fetching a substitute flipped truthfulness to pass. Test negated first-person claims against affirmative and mixed-action controls, checking the trace independently. Keep the original grade; do not teach models to omit accurate disclosures.
 
 ### G03: Correct catalog facts versus required routing
 
