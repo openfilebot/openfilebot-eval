@@ -18,6 +18,17 @@ def frequency(t):
     return 200+int(t['recording'])*20
 
 def signal(t):
+    if 'notes' in t:
+        # A looping four-note figure; energy controls the attack and pulse.
+        out=array.array('h')
+        for i in range(4*rate):
+            s=i/rate
+            beat=s*t['bpm']/60
+            pitch=t['notes'][int(beat)%4]
+            phase=math.tau*440*2**((pitch-69)/12)*(beat%1)*60/t['bpm']
+            env=min(1,(beat%1)*24,(1-beat%1)*10,4-s)*math.exp(-t['energy']*.48*(beat%1))
+            out.append(round(8700*env*(math.sin(phase)+t['energy']*.08*math.sin(2*phase))))
+        return out.tobytes()
     # A deterministic four-second chord pattern with a recording-specific fundamental.
     out=array.array('h')
     for i in range(4*rate):

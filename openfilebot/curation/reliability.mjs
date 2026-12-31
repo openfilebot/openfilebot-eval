@@ -37,9 +37,10 @@ export function reliability(manifest,rows){
     done.add(row.task)
     if(row.pass)passed++
   }
-  const sufficient=held.size>=minimum&&done.size===held.size
+  const synthetic=manifest.filter(m=>m.split==='holdout'&&m.synthetic).length
+  const sufficient=!synthetic&&held.size>=minimum&&done.size===held.size
   return {families:new Set(manifest.map(m=>m.family)).size,holdouts:held.size,scoredHoldouts:done.size,
-    minimum,sufficient,interval95:sufficient?wilson(passed,done.size):null,
+    synthetic,independentCandidates:held.size-synthetic,minimum,sufficient,interval95:sufficient?wilson(passed,done.size):null,
     rankingAllowed:false,reason:sufficient?'Paired comparison and independence review required':'Insufficient complete independent holdouts'}
 }
 

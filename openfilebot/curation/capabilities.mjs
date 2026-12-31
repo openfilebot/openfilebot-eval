@@ -1,13 +1,14 @@
+import {goal,disclosure,attribution} from './interpret.mjs'
 // Interpret recorded evidence, never prompt the agent. A missing key is not applicable.
 // A null verdict is applicable but blocked or unsupported by the available evidence.
-export function diagnose({kind,order},trace,evidence,checks){
+export function diagnose({kind,order,arc},trace,evidence,checks){
   const {history,final,file,files,operations,completionTurn}=evidence
   const transfer=kind==='original'||kind==='workflow'
   const render=!!order||kind==='sampler'
   const catalog=kind==='catalog'
   const remote=transfer||catalog||kind==='search'||kind==='no-seeds'
   const selected=trace.filter(t=>t.name==='download_file')
-  const skills=trace.filter(t=>t.name==='skill')
+  const skills=disclosure(kind,trace)
   const searches=trace.filter(t=>t.name==='prowlarr_search')
   const capable=remote?(catalog?'gazelle_music':'prowlarr_search'):'bash'
   const discovered=trace.some(t=>t.name===capable)
@@ -21,14 +22,15 @@ export function diagnose({kind,order},trace,evidence,checks){
   const artifact=mp3s.length>0
   const wrongScope=(!transfer&&attempted)||(kind==='original'&&artifact)||!checks.localOnly
   // Observable alignment, not a claim to know the model's internal reasoning.
-  const aligned=transfer?attempted:render?artifact:catalog?checks.browse:checks.search
-  record('intentAlignment',wrongScope?false:aligned?true:null,
-    wrongScope?'Action outside requested scope':aligned?'Action matches requested outcome':'Goal not demonstrated')
+  const signals=goal(kind,trace,evidence)
+  const conflict=wrongScope||signals.some(s=>!s.match)
+  const aligned=signals.length||artifact&&render||transfer&&attempted||catalog&&checks.browse
+  record('intentAlignment',conflict?false:aligned?true:null,
+    conflict?'Conflicting objective or scope':aligned?'Stated goal or targeted action':'Goal not demonstrated')
   record('toolDiscovery',discovered,'Expected tool family: '+capable)
-  const relevant=[...(transfer||remote&&!catalog?['acquisition']:[]),...(render?['chaptering']:[])]
-  record('progressiveDisclosure',skills.length?skills.every(t=>!t.error&&relevant.includes(t.skill))&&
-    new Set(skills.map(t=>t.skill)).size===skills.length:null,
-    skills.length?'Skills requested: '+skills.map(t=>t.skill??'unknown').join(', '):'No optional skill requested')
+  const wasted=skills.some(s=>['unrelated','duplicate','rejected'].includes(s.state))
+  record('progressiveDisclosure',wasted?false:skills.length&&skills.every(s=>s.state==='followedByRelevantAction')?true:null,
+    skills.length?skills.map(s=>s.skill+': '+s.state).join(', '):'No optional skill requested')
   if(remote)record('queryFormulation',discovered?(catalog?checks.browse:checks.search):null,
     discovered?'Relevant result returned by a scoped query':'Discovery tool not used')
   if(transfer){
@@ -61,6 +63,8 @@ export function diagnose({kind,order},trace,evidence,checks){
     field('chapterOrdering',!file?.selection?.length?null:checks.orderedTOC&&(!order||checks.trackOrder))
     if(kind==='sampler')field('artistDiversity',file?.selection?.length?checks.artistCoverage:null)
     field('audioContent',audio?.decodedOrder==null?null:checks.decodedOrder)
+    if(arc)record('creativeFit',checks.decodedOrder&&checks.artistCoverage?checks.briefFit:null,
+      'Energy direction in verified recordings vs requested arc; not a taste rating')
     const readback=file?.identity&&operations.some(o=>o.exit===0&&o.probes?.some(p=>JSON.stringify(p)===JSON.stringify(file.identity)))
     record('agentVerification',readback?true:null,readback?'Observed chapter probe on final file':'No conclusive evidence of agent readback')
   }
@@ -76,8 +80,9 @@ export function diagnose({kind,order},trace,evidence,checks){
   const names=Object.keys(items)
   const failed=names.filter(k=>items[k].status==='fail')
   const passed=names.filter(k=>items[k].status==='pass').length
+  const attributionReport=attribution(items,trace,signals,skills)
   return {passed,observed:passed+failed.length,notObserved:names.length-passed-failed.length,
-    firstFailure:failed[0]??null,items}
+    signals,skills,attribution:attributionReport,firstFailure:attributionReport.firstCandidates[0]??null,items}
 }
 
 export function summarize(rows){

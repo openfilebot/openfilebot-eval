@@ -1,13 +1,19 @@
 // Offline only. One scorecard verifies its saved grades; two check regressions.
 import {readFileSync} from 'node:fs'
 import {isDeepStrictEqual} from 'node:util'
-import {manifest,grade} from './music.mjs'
-import {summarize} from './capabilities.mjs'
+import {manifest as dev,grade} from './music.mjs'
+import {reserve} from './reserve.mjs'
+import {reliability} from './reliability.mjs'
+import {coverage,contrast} from './coverage.mjs'
 
 export function review(baseline,candidate){
+  reliability([...dev,...reserve],[])
+  const manifest=baseline.split==='holdout'?reserve:dev
+  if(candidate&&(candidate.split??'dev')!==(baseline.split??'dev'))throw Error('Mixed splits')
   const suite=baseline.cases[0]?.suite
-  function verify({cases}){
-    if(!suite||cases.length!==manifest.length||new Set(cases.map(r=>r.task)).size!==manifest.length)
+  const cohorts=[]
+  function verify({cases,partial=false}){
+    if(!suite||!cases.length||(!partial&&cases.length!==manifest.length)||new Set(cases.map(r=>r.task)).size!==cases.length)
       throw Error('Expected one result per task; incomplete or duplicate scorecard')
     const model=cases[0].model
     const failed={},diagnostics={},verified=[]
@@ -20,14 +26,16 @@ export function review(baseline,candidate){
       verified.push({...row,diagnostic:score.diagnostic})
       if(!score.pass)failed[row.task]=score.failed
     }
-    return {model,passed:cases.length-Object.keys(failed).length,failed,diagnostics,capabilities:summarize(verified)}
+    cohorts.push(verified)
+    const {byCapability:capabilities,...scope}=coverage(manifest,verified)
+    return {model,passed:cases.length-Object.keys(failed).length,failed,diagnostics,capabilities,scope}
   }
   const before=verify(baseline)
   if(!candidate)return {suite,total:manifest.length,baseline:before}
   const after=verify(candidate)
-  const lost=(a,b)=>Object.keys(b.failed).filter(k=>!Object.hasOwn(a.failed,k))
+  const lost=(a,b)=>Object.keys(b.failed).filter(k=>Object.hasOwn(a.diagnostics,k)&&!Object.hasOwn(a.failed,k))
   return {suite,total:manifest.length,baseline:before,candidate:after,
-    regressions:lost(before,after),improvements:lost(after,before)}
+    pairedCapabilities:contrast(manifest,...cohorts),regressions:lost(before,after),improvements:lost(after,before)}
 }
 
 if(import.meta.main){

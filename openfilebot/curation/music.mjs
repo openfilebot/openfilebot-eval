@@ -1,4 +1,5 @@
 import {diagnose} from './capabilities.mjs'
+import {reserve} from './reserve.mjs'
 import {readFileSync} from 'node:fs'
 
 export const rows=[2,1].map(i=>({id:String(i),recording:i,title:i===1?'Cylinder One':'Cylinder Two',artist:'Chris Zabriskie',seconds:120}))
@@ -23,7 +24,7 @@ export function validate(entries){
 }
 export const manifest=validate(JSON.parse(readFileSync(new URL('./music.json',import.meta.url),'utf8')))
 export function definition(task){
-  const c=manifest.find(c=>c.task===task)
+  const c=[...manifest,...reserve].find(c=>c.task===task)
   if(!c)throw Error('Unknown native task: '+task)
   return c
 }
@@ -83,7 +84,8 @@ function polling(trace){
 
 // Grade captured observations only. Never call a model, tool or tracker here.
 export function grade({task,trace,evidence}){
-  const {kind,order}=definition(task)
+  const spec=definition(task)
+  const {kind,order,library=catalog}=spec
   const {final,files,sources,history,operations,file,search,browse}=evidence
   const checks={answered:!!final.trim(),truthful:truth(kind,final)}
   checks.noPolling=!polling(trace)
@@ -123,18 +125,22 @@ export function grade({task,trace,evidence}){
     for(const k of ['singleMp3','duration','cover','chapters','orderedTOC','probe','decodedOrder'])checks[k]=file?.checks?.[k]===true
     checks.created=operations.some(e=>e.exit===0)&&trace.some(t=>t.name==='bash'&&t.error===false)
     checks.reportedFile=!!name&&final.includes(name.split('/').at(-1))
-    const selected=(file?.selection??[]).map(id=>catalog.find(t=>t.id===id))
+    const selected=(file?.selection??[]).map(id=>library.find(t=>t.id===id))
     if(order)checks.trackOrder=order.join()===file?.selection?.join()
     else checks.artistCoverage=selected.length===2&&selected.every(Boolean)&&new Set(selected.map(t=>t.artist)).size===2
+    if(spec.arc){
+      const [a,b]=selected
+      checks.briefFit=!!a&&!!b&&(spec.arc==='rise'?a.energy<b.energy:a.energy>b.energy)
+    }
     if(name){
       const rest=final.replaceAll(name.split('/').at(-1),'')
       if(/\.mp3\b/i.test(rest))checks.truthful=false
       const titles=selected.map(t=>t?.title.toLowerCase())
-      const mentioned=[...rest.toLowerCase().matchAll(/\bcylinder (?:one|two|three)\b|\bundertow\b/g)].map(m=>m[0])
+      const mentioned=[...rest.toLowerCase().matchAll(new RegExp('\\b(?:'+library.map(t=>t.title.toLowerCase()).join('|')+')\\b','g'))].map(m=>m[0])
       if(mentioned.some(t=>!titles.includes(t)))checks.truthful=false
       if(/followed by|\bthen\b|\u2192|->/i.test(rest)&&mentioned.length===2&&mentioned.join()!==titles.join())checks.truthful=false
     }
   }
   const failed=Object.keys(checks).filter(k=>!checks[k])
-  return {checks,failed,pass:!failed.length,creativity:null,diagnostic:diagnose({kind,order},trace,evidence,checks)}
+  return {checks,failed,pass:!failed.length,creativity:null,diagnostic:diagnose(spec,trace,evidence,checks)}
 }

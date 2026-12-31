@@ -17,11 +17,28 @@ From this directory, use `Get-Content results/local/queue.json` to check progres
 
 ## Measuring progress below a full pass
 
-Only the seven natural tasks are eligible. No hints or additional diagnostic prompts. In results/local/<version>/<model>-<weight hash>/scorecard.json each case retains strict pass, checks and failed. The diagnostic object lists pass, fail or not_observed with reasons. Read passed/observed alongside notObserved. Missing keys are inapplicable. firstFailure is the first failed capability in rubric order, not a causal attribution or wall-clock event.
+The default queue has seven natural tasks. No hints or additional diagnostic prompts. In `results/local/<version>/<model>-<weight hash>/scorecard.json` each case retains strict pass, checks and failed. The diagnostic object lists pass, fail or not_observed with reasons. Read passed/observed alongside notObserved. Missing keys are inapplicable.
 
-The capabilities summary counts pass, fail, not_observed and first-failure tasks per capability for this model and suite. Compare equivalent tasks and coverage, not pooled percentages. Screened or interrupted tasks are absent. Offline review recomputes diagnostics from evidence. Old traces may lack reference or completion evidence.
+The capabilities summary includes every applicable task, even if screened out. `missing` counts absent sessions; `not_observed` counts unassessable capabilities in completed sessions. Coverage is observed / eligible. Conditional pass is pass / observed or null. The possible pass range assigns all unknowns first to failures and then to successes; this is a sensitivity bound, not a confidence interval. Paired changes use only common observations and separately list tasks reached by just one side. Do not rank by conditional pass. Saved partial cards must declare `partial: true`.
 
-Intent is inferred only from actions. Skill use is optional; relevance is a heuristic. A copied reference can be grounded but point to the wrong edition. Acceptance and completion are service events, not proof of understanding. Agent verification requires an observed readback; independent artifact checks never substitute for it. Missing chapters allow partial codec and artwork credit, not inferred track order. Musical taste remains unscored.
+Intent signals come from public assistant statements and targeted actions, including failed attempts. They indicate goal alignment, not private reasoning. Optional skills record delivery, bytes and later relevant actions. A skill loaded alongside an action cannot explain it. Rejected, duplicate and unrelated requests are separate from unconfirmed use. No evidence of use is not automatically waste.
+
+Read `diagnostic.attribution` before `firstFailure`. Earliest events tied to unresolved failures share a turn; `firstCandidates` preserves ties. When only the end state is available, no sequence is asserted and the legacy field uses rubric order. The blocked map traces unmet prerequisites, while recovered lists failed calls followed by successful calls of the same tool. These are explanations supported by observations, not causal proof. A copied reference can be grounded but point to the wrong edition. Agent readback and independent artifact inspection are distinct.
+
+## Optional reserve and blinded listening
+
+The reserve is separate from the seven development cases and never runs automatically. After explicit authorization for inference, `node curation/local.mjs MODEL reserve` on the device uses the loaded local model and a separate reserve directory. Never use reserve observations for prompt tuning. Four authored synthetic libraries test ordering, unequal durations and contrasting ambient energy arcs. No third-party recordings or downloads are involved. The tracker and catalog return no development hits. The two sampler briefs allow multiple answers. Only the verified decoded sequence can earn fit credit. Energy is a fixture attribute, not a listener opinion.
+
+These are held back from model development, not independent population samples. They cover local music only, share generation code, and count as zero toward the statistical floor. They cannot justify claims about tracker generalization. A future independent corpus needs distinct source families, documented provenance and leakage review.
+
+For two verified reserve scorecards, run inside the evaluation container from /repo/openfilebot:
+
+```sh
+node curation/listen.mjs prepare reserve-arc left.json right.json results/listening-01
+node curation/listen.mjs tally results/listening-01/private.json ballot1.json ballot2.json ballot3.json
+```
+
+Use a new directory for each brief. Give listeners only the blind subdirectory. A and B reconstruct the selections from original synthetic scores, not the candidate MP3s. This isolates sequencing from encoding. An identical selection needs no vote. Keep mapping private until independent votes are collected. Each listener enters a distinct reviewer code and selects A, B or tie for brief fit, transition flow and preference. The tool rejects repeated codes and unmatched ballots; the organizer must ensure distinct listeners. Fewer than three votes yields no outcome. Report raw votes, ties and disagreement separately from objective grades. Never treat these ballots as independent task outcomes.
 
 ## Offline checks
 
@@ -50,7 +67,7 @@ node curation/review.mjs baseline.json
 node curation/review.mjs baseline.json candidate.json
 ```
 
-Review recomputes verdicts from recorded observations, not the discarded audio files. It needs no model or credentials. Exit 0 means consistent verdicts and no new failures, 1 means a previously passing task failed, and 2 means invalid input, incomplete coverage, incompatible suites or a verdict mismatch. A screened-out task is not a failure or a comparable result. This is a regression check, not a model ranking.
+Review recomputes verdicts from recorded observations, not the discarded audio files. It needs no model or credentials. Exit 0 means consistent verdicts and no new failures among paired tasks, 1 means a previously passing task failed, and 2 means invalid input, undeclared incomplete coverage, incompatible suites or a verdict mismatch. A screened-out task is not a failure or a comparable result. This is a regression check, not a model ranking.
 
 ## Scope
 

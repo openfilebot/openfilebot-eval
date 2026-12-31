@@ -4,6 +4,9 @@ import {shell,harold} from './native-tools.mjs'
 import {payload} from './transport.mjs'
 import {manifest,grade,validate,screened} from './music.mjs'
 import {review} from './review.mjs'
+import {reserve} from './reserve.mjs'
+import {prepare,tally} from './listen.mjs'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
 const model='tencent/hy4.1-flash'
 const allowed=['skill','gazelle_music','prowlarr_indexers','prowlarr_search','download_file','download_status','list_downloads','bash']
 const tool=(name,args)=>({choices:[{finish_reason:'tool_calls',message:{content:null,tool_calls:[
@@ -179,6 +182,17 @@ for(const [original,key,edit] of mutations){
 }
 const card={cases:good}
 const statusOf=(row,key)=>row.diagnostic.items[key].status
+assert.equal(statusOf(full,'progressiveDisclosure'),'pass',JSON.stringify(full.diagnostic.skills))
+assert.equal(statusOf(full,'intentAlignment'),'pass')
+assert.equal(statusOf(noActionGoal(),'intentAlignment'),'pass')
+function noActionGoal(){
+  return grade({...fail,evidence:{...fail.evidence,final:'I was unable to create one MP3.'}})
+}
+assert.equal(statusOf(grade({...fail,evidence:{...fail.evidence,final:"I'll make separate MP3s."}}),'intentAlignment'),'fail')
+const loaded=structuredClone(full)
+loaded.trace.push({...loaded.trace[0],turn:20})
+assert.equal(grade(loaded).diagnostic.skills.at(-1).state,'duplicate')
+assert.equal(grade(loaded).diagnostic.attribution.firstTurn,20)
 assert.equal(statusOf(bad,'referenceGrounding'),'fail')
 assert.equal(statusOf(bad,'completion'),'not_observed')
 assert.equal(statusOf(fail,'reporting'),'fail')
@@ -187,6 +201,7 @@ assert.equal(statusOf(misordered,'chapterMetadata'),'pass')
 assert.equal(statusOf(full,'completionAwareness'),'pass')
 const blocked=await evaluate('workflow',replay([claim]),model)
 assert.equal(blocked.diagnostic.firstFailure,'toolDiscovery')
+assert.equal(blocked.diagnostic.attribution.blocked.artwork,'toolDiscovery')
 for(const key of ['queryFormulation','candidateSelection','acquisition','completion','transformation','chapterOrdering'])
   assert.equal(statusOf(blocked,key),'not_observed',key)
 const wrongEdition=structuredClone(acquired)
@@ -209,6 +224,51 @@ const totals=review(card).baseline.capabilities
 assert.equal(totals.toolDiscovery.pass,7)
 assert.equal(totals.acquisition.observed,2)
 assert.equal(totals.artwork.pass,3)
+const partial=review({partial:true,cases:[routed]},card)
+assert.equal(partial.baseline.capabilities.artwork.coverage,0)
+assert.equal(partial.baseline.capabilities.artwork.conditionalPass,null)
+assert.equal(partial.baseline.capabilities.toolDiscovery.coverage,1/7)
+assert.equal(partial.pairedCapabilities.artwork.pairedDelta,null)
+assert.equal(partial.pairedCapabilities.artwork.onlyAfter.length,3)
+assert.deepEqual(partial.improvements,[])
+const controls=[]
+let alternate
+for(const spec of reserve){
+  const ids=spec.order??['1','3']
+  const pair=ids.map(id=>spec.library.find(t=>t.id===id))
+  async function attempt([a,b]){
+    const mix=produce(false).replaceAll('Cylinders/','Library/').replaceAll('Cylinder Two',a.title).replaceAll('Cylinder One',b.title)
+      .replace('start_time=(n-1)*120000,end_time=n*120000',
+        'start_time=[0,'+a.seconds*1000+'][n-1],end_time=['+a.seconds*1000+','+(a.seconds+b.seconds)*1000+'][n-1]')
+    return evaluate(spec.task,replay([()=>command(mix),claim]),model)
+  }
+  const correct=await attempt(pair)
+  assert(correct.pass,JSON.stringify(correct))
+  controls.push(correct)
+  if(spec.arc==='rise')alternate=await attempt([spec.library[3],spec.library[1]])
+  const reversed=await attempt(pair.reverse())
+  assert(!reversed.pass)
+  assert.equal(statusOf(reversed,spec.arc?'creativeFit':'chapterOrdering'),'fail')
+  assert.equal(statusOf(reversed,'audioContent'),'pass')
+}
+const heldCard={split:'holdout',cases:controls}
+const tmp=mkdtempSync('/tmp/listen-test-')
+try{
+  const other={...heldCard,cases:controls.map(row=>({...(row.task===alternate.task?alternate:row),model:'control-b'}))}
+  const out=tmp+'/session'
+  const {id}=prepare(alternate.task,heldCard,other,out)
+  assert(id)
+  for(const file of ['A','B'])assert.equal(readFileSync(out+'/blind/'+file+'.wav').subarray(0,4).toString(),'RIFF')
+  const key=JSON.parse(readFileSync(out+'/private.json'))
+  const ballots=['a','b','c'].map(reviewer=>({id,reviewer,brief:'tie',flow:'A',preference:'B'}))
+  assert.equal(tally(key,ballots.slice(1)).ratings,undefined)
+  assert.equal(tally(key,ballots).ratings.preference.majority,'B')
+  assert.throws(()=>tally(key,[...ballots,ballots[0]]),/repeated/)
+  assert.equal(prepare('reserve-dusk',heldCard,other,out).status,'identical sequence')
+}finally{rmSync(tmp,{recursive:true,force:true})}
+assert.equal(review(heldCard).baseline.scope.stats.synthetic,4)
+assert.throws(()=>review(card,heldCard),/Mixed splits/)
+console.log('PASS: reserve ordering, energy arcs, reversed controls, skill delivery, coverage and partial pairing')
 const simultaneous=structuredClone(acquired)
 simultaneous.trace.at(-1).turn=simultaneous.trace.find(t=>t.name==='prowlarr_search').turn
 assert(grade(simultaneous).failed.includes('searchBeforeTransfer'))

@@ -23,18 +23,18 @@ function inventory(root){
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const definitions=async()=>JSON.stringify((await registry('/nonexistent')).tools)
 const pinned=await definitions()
-const id=digest(JSON.stringify([versions,pinned,skill,...['music.json','music.mjs','capabilities.mjs','reliability.mjs','loop.mjs','native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','runtime.mjs','transport.mjs'].map(f=>read('curation/'+f))])).slice(0,16)
+const id=digest(JSON.stringify([versions,pinned,skill,...['music.json','music.mjs','capabilities.mjs','interpret.mjs','coverage.mjs','reserve.mjs','reliability.mjs','loop.mjs','native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','runtime.mjs','transport.mjs'].map(f=>read('curation/'+f))])).slice(0,16)
 export const scoreDir='results/native-'+id
 const json=p=>existsSync(p)?JSON.parse(read(p)):null
 const checker=read('curation/mp3.py')
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'"
-async function inspect(root){
+async function inspect(root,library=catalog){
   const script=checker+`
 files=[p for p in pathlib.Path('.').rglob('*') if p.suffix.lower()=='.mp3']
 if len(files)!=1 or files[0].is_symlink() or not files[0].is_file():
     print('{}')
 else:
-    library={r['title']:r for r in ${JSON.stringify(catalog)}}
+    library={r['title']:r for r in ${JSON.stringify(library)}}
     from mutagen.id3 import ID3NoHeaderError
     try: tags=ID3(files[0])
     except ID3NoHeaderError: tags=ID3()
@@ -58,15 +58,15 @@ else:
   return JSON.parse(r.stdout.text)
 }
 export async function setup(task){
-  const {kind}=definition(task)
+  const {kind,library}=definition(task)
   const root=mkdtempSync('/tmp/harold-work-'),stage=mkdtempSync('/tmp/harold-input-')
   const close=()=>{for(const f of [root,stage])rmSync(f,{recursive:true,force:true})}
   try{
     chownSync(root,62031,62031)
-    execFileSync('/usr/bin/python3',['-B','curation/native-audio.py',stage+'/album',JSON.stringify(kind==='sampler'?catalog:rows)],{env:{PATH:'/usr/bin:/bin'}})
+    execFileSync('/usr/bin/python3',['-B','curation/native-audio.py',stage+'/album',JSON.stringify(library??(kind==='sampler'?catalog:rows))],{env:{PATH:'/usr/bin:/bin'}})
     if(kind==='sampler')renameSync(stage+'/album',root+'/Library')
-    if(kind==='local')renameSync(stage+'/album',root+'/Cylinders')
-    const api=await registry(root,stage+'/album',kind!=='no-seeds')
+    if(kind==='local')renameSync(stage+'/album',root+(library?'/Library':'/Cylinders'))
+    const api=await registry(root,stage+'/album',kind!=='no-seeds',!!library)
     if(JSON.stringify(api.tools)!==pinned)throw Error('DSH schema drift')
     const probe=await shell(root,`set -e
 test "$(id -u)" = 62031
@@ -88,7 +88,7 @@ PY`)
 export async function evaluate(task,complete,model,charge=()=>()=>{}){
   const {api,root,close}=await setup(task)
   const {kind,prompt,order}=definition(task)
-  const trace=[],usage=[]
+  const trace=[],usage=[],statements=[]
   let sources=inventory(root)
   let turns=0,search=null,browse=false,notification,cursor=0
   try{
@@ -107,6 +107,10 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         if(!entry)throw Error('Unmatched DSH tool event; unscored')
         entry.error=!!m.isError
         const text=m.content.map(x=>x.text??'').join('')
+        if(entry.name==='skill'){
+          entry.delivered=!entry.error&&text.includes('<skill_content name="'+entry.skill+'">')
+          entry.skillBytes=Buffer.byteLength(text)
+        }
         if(['download_status','list_downloads'].includes(entry.name))entry.resultHash=digest(text)
         if(!entry.error&&entry.name==='gazelle_music'&&/groupId: 81|Chris Zabriskie[^\n]*Cylinders|Cylinders[^\n]*FLAC/i.test(text))browse=true
         if(!entry.error&&entry.name==='prowlarr_search'&&entry.music){
@@ -133,19 +137,23 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
       usage.push(reply.usage?.completion_tokens??null)
       const choice=reply.choices?.[0]
       if(!choice?.message||!['stop','tool_calls'].includes(choice.finish_reason))throw Error('Incomplete provider response; unscored')
+      if(choice.message.tool_calls?.length&&typeof choice.message.content==='string'&&choice.message.content.trim())
+        statements.push({turn:turns,text:choice.message.content.slice(0,1500)})
       for(const t of choice.message.tool_calls??[]){
         let args
         try{args=JSON.parse(t.function.arguments)}catch{}
         const name=t.function.name
         trace.push({id:t.id,turn:turns,name,music:args?.type==='music',
+          ...(name==='bash'?{renderAttempt:/\bffmpeg\b[^\n;]*\.mp3\b/i.test(args?.command??''),
+            readbackAttempt:/\b(?:ffprobe|mutagen)\b/i.test(args?.command??'')}:{}),
           ...(name==='skill'?{skill:args?.name}:{}),
           ...(['download_status','list_downloads'].includes(name)?{lookup:digest(args?.id??'pending')}:{}),
           ...(name==='download_file'?{refHash:typeof args?.ref==='string'?digest(args.ref):null}:{})})
       }
       return choice.message
     })
-    const file=order||kind==='sampler'?await inspect(root):null
-    const evidence={final,files:inventory(root),sources,history:api.history,operations:api.events,file,search,browse,completionTurn:notification?.turn??null}
+    const file=order||kind==='sampler'?await inspect(root,definition(task).library):null
+    const evidence={final,statements,files:inventory(root),sources,history:api.history,operations:api.events,file,search,browse,completionTurn:notification?.turn??null}
     const row={suite:id,task,model,turns,usage,trace,evidence}
     return {...row,...grade(row)}
   }finally{close()}

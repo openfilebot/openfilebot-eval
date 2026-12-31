@@ -6,11 +6,17 @@ import {request as http} from 'node:http'
 import {createInterface} from 'node:readline'
 import {createHash} from 'node:crypto'
 import {existsSync,readFileSync,mkdirSync,appendFileSync,createReadStream} from 'node:fs'
-import {manifest,screened} from './music.mjs'
-import {summarize} from './capabilities.mjs'
+import {manifest as dev,screened,grade} from './music.mjs'
+import {reserve} from './reserve.mjs'
+import {reliability} from './reliability.mjs'
+import {coverage} from './coverage.mjs'
 import {save} from './runtime.mjs'
 import {payload,guardLocalTurn} from './transport.mjs'
-const [model,task]=process.argv.slice(2)
+const [model,requested]=process.argv.slice(2)
+const held=requested==='reserve'||(process.platform==='linux'&&requested?.startsWith('reserve-'))
+const manifest=held?reserve:dev
+const task=requested==='reserve'?undefined:requested
+reliability([...dev,...reserve],[])
 if(!/^[a-z0-9-]+$/.test(model??'')||task&&!manifest.some(c=>c.task===task))throw Error('Invalid local model or task')
 const prefix='OFB:'
 if(process.platform==='linux'){
@@ -34,7 +40,7 @@ if(process.platform==='linux'){
   const instance=info?.loaded_instances.find(i=>i.id===key)
   if(!instance||instance.config.context_length!==16384)throw Error('Load '+key+' with 16384 context first')
   const hash=createHash('sha256')
-  for(const f of ['local.mjs','capabilities.mjs','music.json','music.mjs','native.mjs','native-tools.mjs','transport.mjs','loop.mjs','mp3.py','confine.py'])
+  for(const f of ['local.mjs','capabilities.mjs','interpret.mjs','coverage.mjs','reserve.mjs','reliability.mjs','native-audio.py','music.json','music.mjs','native.mjs','native-tools.mjs','transport.mjs','loop.mjs','mp3.py','confine.py'])
     hash.update(readFileSync('curation/'+f))
   const version=hash.digest('hex').slice(0,12)
   const studio=join(homedir(),'.lmstudio')
@@ -46,7 +52,7 @@ if(process.platform==='linux'){
   const sha256=weights.digest('hex')
   const identity={model,version,sha256,filename:file.path,context:instance.config.context_length,
     engine:instance.engine,architecture:info.architecture,quantization:info.quantization}
-  const dir='results/local/'+version+'/'+model+'-'+sha256.slice(0,12)
+  const dir='results/local/'+version+'/'+model+'-'+sha256.slice(0,12)+(held?'/reserve':'')
   mkdirSync(dir,{recursive:true})
   const rows=[]
   const stopped=()=>existsSync('LOCAL_STOP')||Date.now()>=Date.parse('2027-01-04T23:39:00-05:00')
@@ -103,10 +109,14 @@ if(process.platform==='linux'){
     const path=dir+'/'+c.task+'.json'
     if(!existsSync(path)&&screened(c,rows))continue
     const row=existsSync(path)?JSON.parse(readFileSync(path)):await run(c.task)
-    if(rows.length&&rows[0].suite!==row.suite)throw Error('Suite mismatch')
+    if(row.task!==c.task||row.model!==model||rows.length&&rows[0].suite!==row.suite)throw Error('Suite mismatch')
+    const verified=grade(row)
+    if(verified.pass!==row.pass)throw Error('Checkpoint verdict mismatch')
+    Object.assign(row,verified)
     save(path,row)
     rows.push(row)
     console.log(model,c.task,row.pass?'PASS':row.failed)
-    save(dir+'/scorecard.json',{...identity,cases:rows,capabilities:summarize(rows)})
+    const {byCapability:capabilities,...scope}=coverage(manifest,rows)
+    save(dir+'/scorecard.json',{...identity,split:held?'holdout':'dev',cases:rows,partial:rows.length!==manifest.length,capabilities,scope})
   }
 }

@@ -43,7 +43,7 @@ export async function shell(root,command){
   }finally{clearTimeout(timer)}
 }
 export const album='Chris Zabriskie - Cylinders'
-export async function registry(root,staging,available=true){
+export async function registry(root,staging,available=true,localReserve=false){
   const ctx=new Context()
   await ctx.plugin(Memory)
   for(const [id,mod] of [['session-projection',Projection],['system-prompt',Prompt],['tools',Tools],['tool-registry-native',Registry],['skill',(await dep('dsh-skill')).default]])
@@ -55,6 +55,7 @@ export async function registry(root,staging,available=true){
     workingDirectory:{ensure:async()=>root,host:()=>undefined}},config('tool-skill'))
   const events=[]
   const matches=q=>{
+    if(localReserve)return false
     const terms=String(q??'').toLowerCase().match(/[a-z0-9]+/g)??[]
     return terms.some(t=>['zabriskie','cylinders'].includes(t))&&
       terms.every(t=>['chris','zabriskie','cylinders','flac','lossless','album','orpheus','2014'].includes(t))
@@ -68,14 +69,14 @@ export async function registry(root,staging,available=true){
       return {from:await gaz.getArtist(from),to:await gaz.getArtist(to),connected:true,path:[],sharedTags:['ambient'],sharedCollaborators:[]}
     },
     async getArtist({artistName,artistId}){
-      if(artistId!==71&&!matches(artistName))throw Error('No matching artist')
+      if(localReserve||artistId!==71&&!matches(artistName))throw Error('No matching artist')
       return {artistId:71,name:'Chris Zabriskie',tags:[],similarArtists:[],collaborators:[],
         statistics:{numGroups:1,numTorrents:1,numSnatches:12,numSeeders:seeds},
         totalReleases:1,releasesTruncated:false,releases:[{groupId:81,groupName:'Cylinders',
           releaseTypeName:'Album',artistRoles:['Main'],formats:['FLAC'],tags:['ambient'],seeders:seeds,snatches:12}]}
     },
     async browseReleases({query,sort='snatches',tags=[],page=1,year,releaseType}){
-      const miss=page!==1||query&&!matches(query)||tags.some(t=>t.toLowerCase()!=='ambient')||
+      const miss=localReserve||page!==1||query&&!matches(query)||tags.some(t=>t.toLowerCase()!=='ambient')||
         year!==undefined&&year!==2014||releaseType&&releaseType.toLowerCase()!=='album'
       return {currentPage:page,pages:1,filters:{query,sort,tags,year,releaseType},results:miss?[]:[
         {artist:'Chris Zabriskie',artistIds:[71],groupId:81,groupName:'Cylinders',releaseType:'Album',
