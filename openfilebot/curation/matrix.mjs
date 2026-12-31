@@ -13,26 +13,11 @@ export function matrix(cards){
     if((card.split??'dev')!=='dev')throw Error('Development scorecards only')
     const {suite,baseline}=review(card)
     const {model,outcomes,passed,scope}=baseline
-    const local=['sha256','engine','context','previousSnapshot','version'].some(k=>Object.hasOwn(card,k))||
-      card.cases.some(r=>Object.hasOwn(r,'sourceSnapshot'))
-    if(local&&(!/^[a-f0-9]{64}$/.test(card.sha256)||card.model!==model||!card.version||
-      !Number.isSafeInteger(card.context)||card.context<=0||typeof card.engine!=='string'||!card.engine.trim()))
-      throw Error('Invalid local identity')
-    if(card.previousSnapshot!==undefined){
-      const path=String(card.previousSnapshot).split('/')
-      if(path.length!==4||path[0]!=='results'||path[1]!=='local'||!/^[a-f0-9]{12}$/.test(path[2])||
-        path[2]===card.version||path[3]!==model+'-'+card.sha256.slice(0,12))
-        throw Error('Invalid continuation lineage')
-    }
-    if(card.cases.some(r=>r.sourceSnapshot!==undefined&&r.sourceSnapshot!==card.previousSnapshot))
-      throw Error('Inconsistent case lineage')
-    const runner=local?'local':'standalone'
-    const engine=local?card.engine:null
-    const key=JSON.stringify([suite,runner,engine,local?card.context:null])
-    const identity=JSON.stringify([key,local?card.sha256:model])
+    const key=JSON.stringify([suite,baseline.cohort])
+    const identity=JSON.stringify([key,card.sha256??model])
     if(seen.has(identity))throw Error('Duplicate weights or overlapping scorecards: '+model)
     seen.add(identity)
-    if(!cohorts.has(key))cohorts.set(key,{suite,runner,engine,context:local?card.context:null,models:[],
+    if(!cohorts.has(key))cohorts.set(key,{suite,...baseline.cohort,models:[],
       tasks:Object.fromEntries(manifest.map(({task})=>[task,{strict:empty(),objective:empty()}]))})
     const cohort=cohorts.get(key)
     const snapshots=new Set([card.version,card.previousSnapshot?.split('/').at(-2),

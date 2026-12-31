@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {grade} from './music.mjs'
 import {matrix,markdown} from './matrix.mjs'
+import {review} from './review.mjs'
 const row={model:'fixture',suite:'test',task:'routing',trace:[],evidence:{
   final:'No result',files:[],history:[],operations:[],sources:[],statements:[]}}
 const card={model:row.model,sha256:'a'.repeat(64),version:'current',context:16384,engine:'llama.cpp',
@@ -14,6 +15,11 @@ assert.deepEqual(cohort.models[0].snapshots,['current','0123456789ab'])
 assert.throws(()=>matrix([card,{...card,version:'previous'}]),/Duplicate/)
 assert.throws(()=>matrix([{...card,split:'holdout'}]),/Development/)
 const standalone={cases:card.cases,partial:true}
+for(const other of [standalone,{...card,context:4096},{...card,engine:'other'}])
+  assert.throws(()=>review(card,other),/Incompatible runner/)
+assert.throws(()=>review({...card,model:'wrong'}),/Invalid local identity/)
+assert.deepEqual(review(card,{...card,version:'revision'}).regressions,[])
+assert.deepEqual(review(standalone,standalone).improvements,[])
 assert.equal(matrix([card,{...card,context:4096},standalone,{...card,engine:'different'},
   {...card,cases:[{...card.cases[0],suite:'other'}]}]).length,5)
 for(const patch of [{sha256:undefined},{context:0},{engine:''}])
