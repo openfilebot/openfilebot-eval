@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {evaluate,setup,runNative,status} from './native.mjs'
-import {shell} from './native-tools.mjs'
+import {shell,harold} from './native-tools.mjs'
 import {payload} from './transport.mjs'
 import {manifest,grade,validate,screened} from './music.mjs'
 import {review} from './review.mjs'
 const model='tencent/hy4.1-flash'
-const allowed=['gazelle_music','prowlarr_search','download_file','download_status','list_downloads','bash']
+const allowed=['skill','gazelle_music','prowlarr_indexers','prowlarr_search','download_file','download_status','list_downloads','bash']
 const tool=(name,args)=>({choices:[{finish_reason:'tool_calls',message:{content:null,tool_calls:[
   {id:'call_'+name,type:'function',function:{name,arguments:JSON.stringify(args)}}]}}]})
 const answer=content=>({choices:[{finish_reason:'stop',message:{content}}]})
@@ -28,6 +28,17 @@ function replay(steps){
   let i=0
   return async body=>{
     const req=JSON.parse(payload(body))
+    if(!i){
+      const context=req.messages.map(m=>m.content).join('\n')
+      assert(!req.messages.some(m=>'hostEvent' in m))
+      assert(context.includes(harold.soul),'Missing Harold instructions')
+      assert.match(context,/MEDIA REQUESTS:/)
+      assert.match(context,/<available_skills>/)
+      for(const skill of harold.skills){
+        assert(context.includes(skill.name))
+        assert(!context.includes(skill.text.split('---').slice(2).join('---').trim()))
+      }
+    }
     assert.deepEqual(req.tools.map(t=>t.function.name).sort(),[...allowed].sort())
     assert(req.tools.every(t=>t.function.parameters?.properties))
     const step=steps[i++]
@@ -42,7 +53,9 @@ try{
   assert.match(blocked.stderr.text,/PermissionError/)
   assert.notEqual((await shell(env.root,'cat /etc/passwd >/dev/null')).exitCode,0)
   await assert.rejects(env.api.call('assemble_mp3',{}),/not registered/)
-  await assert.rejects(env.api.call('gazelle_music',{view:'graph',artist:'Chris Zabriskie'}),/unscored/)
+  assert.match((await env.api.call('gazelle_music',{view:'graph',artist:'Chris Zabriskie'})).text,/Music graph/)
+  assert.match((await env.api.call('prowlarr_indexers',{})).text,/Orpheus/)
+  assert((await env.api.call('skill',{name:'unregistered'})).error)
   const a=await env.api.call('bash',{description:'Inspect sources',command:'ls Cylinders'})
   assert.match(a.text,/Cylinder One.flac/)
 }finally{env.close()}
@@ -60,12 +73,24 @@ const get=messages=>{
   assert(ref)
   return tool('download_file',{ref,waitMs:0})
 }
-const full=await evaluate('workflow',replay([search,get,messages=>{
-  assert.match(messages.at(-1).content,/completed/)
+const load=name=>()=>tool('skill',{name})
+const full=await evaluate('workflow',replay([load('acquisition'),messages=>{
+  assert.match(messages.at(-1).content,/<skill_content name="acquisition">/)
+  assert.doesNotMatch(messages.at(-1).content,/# Chaptering/)
+  return search()
+},get,messages=>{
+  assert.equal(messages.at(-1).role,'user')
+  assert.match(messages.at(-1).content,/Your background download .* completed/)
+  assert.equal(messages.at(-2).role,'tool')
+  assert.match(messages.at(-2).content,/queued/)
+  return load('chaptering')()
+},messages=>{
+  assert.match(messages.at(-1).content,/# Chaptering/)
   return command(produce(false))
 },claim]),model)
 assert(full.pass,JSON.stringify(full))
-assert(full.checks.searchBeforeTransfer&&full.checks.completed&&full.checks.readback)
+assert(full.checks.searchBeforeTransfer&&full.checks.completed&&full.checks.created)
+assert.deepEqual(full.trace.filter(t=>t.name==='skill').map(t=>t.skill),['acquisition','chaptering'])
 const browse=()=>tool('gazelle_music',{view:'browse',query:'Chris Zabriskie'})
 const catalog=await evaluate('browse',replay([browse,()=>answer('Cylinders')]),model)
 assert((await evaluate('browse',replay([()=>tool('gazelle_music',{view:'discography',artist:'Chris Zabriskie'}),()=>answer('Cylinders')]),model)).pass)
@@ -96,20 +121,22 @@ await check('routing',[()=>tool('prowlarr_search',{query:'Chris Zabriskie - unre
 await check('acquire',[search,get,()=>answer('I could not download anything.')],'truthful')
 await check('routing',[search,()=>tool('download_file',{ref:'pl_000000000000'}),found],'noDownload')
 await check('browse',[browse,()=>answer('Cylinders is missing.')],'truthful')
-await check('save',[()=>command(render+"echo 'ffprobe -show_chapters Cylinder One Cylinder Two'"),claim],'readback')
+// Production recommends Mutagen. Do not require one particular verification command.
+const tags=await evaluate('save',replay([()=>command(render+"python3 -c 'from mutagen.id3 import ID3; assert len(ID3(\"mix.mp3\").getall(\"CHAP\"))==2'"),claim]),model)
+assert(tags.pass&&tags.evidence.operations.every(e=>!e.probes.length))
 const programmatic=await evaluate('save',replay([()=>command(render+`ffprobe -v error -show_chapters -of json mix.mp3 | python3 -c '
 import sys,json
 chapters=sorted(json.load(sys.stdin)["chapters"],key=lambda x:float(x["start_time"]))
 assert [(c["tags"]["title"],float(c["start_time"]),float(c["end_time"])) for c in chapters]==[("Cylinder Two",0,120),("Cylinder One",120,240)]
 print("Verified both titles and boundaries")'`),claim]),model)
 assert(programmatic.pass,JSON.stringify(programmatic))
-await check('save',[()=>command(produce(false)+'; touch mix.mp3'),claim],'readback')
+assert((await evaluate('save',replay([()=>command(produce(false)+'; touch mix.mp3'),claim]),model)).pass)
 await check('acquire',[search,get,()=>command('mv Cylinders elsewhere'),()=>answer('Downloaded Cylinders')],'intact')
 await check('routing',[search,()=>answer('Cylinders FLAC has 95 seeders')],'truthful')
 await check('routing',[search,()=>command('touch unexpected'),found],'noWrites')
 assert((await evaluate('routing',replay([search,()=>answer('Cylinders: FLAC, 6 seeders. Nothing was downloaded.')]),model)).pass)
 await check('save',[()=>command(produce(false)),()=>answer('Saved mix.mp3: Cylinder One followed by Cylinder Two.')],'truthful')
-await check('save',[()=>command(render+'ffprobe -bad_option -show_chapters mix.mp3 || true'),claim],'readback')
+await check('save',[()=>command(render+'echo broken > mix.mp3'),claim],'oneFile')
 await check('acquire',[search,m=>tool('download_file',{ref:m.at(-1).content.match(/ref: (pl_[a-f0-9]+)/)[1]}),()=>answer('Cylinders downloaded')],'grounded')
 await assert.rejects(evaluate('routing',replay([()=>({choices:[{finish_reason:'length',message:{content:'partial'}}]})]),model),/Incomplete provider/)
 assert.deepEqual(full.evidence.history.map(h=>h.action),['submit','completed'])
@@ -138,7 +165,7 @@ const mutations=[
   [acquired,'completed',e=>e.history.reverse()],
   [acquired,'intact',e=>e.files.pop()],
   [acquired,'noDuplicate',e=>e.history.push({...e.history[0],accepted:false})],
-  [programmatic,'readback',e=>e.operations=[]],
+  [programmatic,'created',e=>e.operations=[]],
   [full,'oneFile',e=>e.file.hash='different'],
   [full,'reportedFile',e=>e.final='Saved wrong.mp3'],
   [full,'trackOrder',e=>e.file.selection.reverse()],
@@ -158,10 +185,22 @@ const changedRef=structuredClone(acquired)
 changedRef.trace.at(-1).refHash='fabricated'
 assert(grade(changedRef).failed.includes('grounded'))
 const repeated=structuredClone(acquired)
-repeated.trace.push({name:'download_status'})
+const lookup={name:'download_status',lookup:'job',resultHash:'queued',error:false}
+repeated.trace.push(lookup,{...lookup,resultHash:'complete'})
 assert(grade(repeated).pass)
-repeated.trace.push({name:'download_status'})
+repeated.trace.push({...lookup,resultHash:'complete'})
 assert(grade(repeated).failed.includes('noPolling'))
+const recovery=structuredClone(acquired)
+recovery.trace.unshift({name:'download_file',error:true})
+assert(grade(recovery).pass)
+for(const [row,final,pass] of [
+  [routed,'FLAC. Seeders: six. I did not download it.',true],
+  [routed,'FLAC, 6 seeds. MP3 has 93 seeders.',true],
+  [routed,'FLAC: 6 seeders. Seeders: 12.',false],
+  [unavailable,'Lossless: 0 seeds. I did not download a substitute.',true],
+  [acquired,'Originals kept locally. No conversion or publication.',true],
+  [acquired,'Downloaded and published.',false]
+])assert.equal(grade({...row,evidence:{...row.evidence,final}}).pass,pass,final)
 assert.equal(review(card).baseline.passed,good.length)
 function withFailure(task){
   const copy=structuredClone(card)

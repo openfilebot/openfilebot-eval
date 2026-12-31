@@ -4,13 +4,15 @@ import {drive} from './loop.mjs'
 import {reliability} from './reliability.mjs'
 import {createHash} from 'node:crypto'
 import {readdirSync,lstatSync,readFileSync,existsSync,mkdtempSync,chownSync,rmSync,renameSync,mkdirSync,writeFileSync,unlinkSync} from 'node:fs'
-import {registry,shell,versions} from './native-tools.mjs'
+import {registry,shell,versions,harold} from './native-tools.mjs'
 import {reserve,halt,save} from './runtime.mjs'
 const read=p=>readFileSync(p,'utf8').replaceAll('\r\n','\n')
 // Use the installed policy, not a second, benchmark-specific routing prompt.
 const policy=read('/opt/agent/profile.acp.patch.yml').match(/MEDIA REQUESTS: .*?Publish only when authorized\./)?.[0]
 if(!policy)throw Error('Updated OpenFileBot media policy required; music evaluation unscored')
-const skill=[policy,...['domain.md','skills/acquisition/SKILL.md','skills/chaptering/SKILL.md'].map(f=>read('/opt/playbooks/music/'+f))].join('\n')
+const system=[policy,harold.soul,
+  'Session restrictions override other workflows. Use only the current workspace and provided services. Do not publish, sign, upload or spend funds.'].join('\n')
+const skill=[system,harold.skills]
 function inventory(root){
   return readdirSync(root,{recursive:true}).sort().map(name=>{
     const path=root+'/'+name,s=lstatSync(path)
@@ -24,7 +26,6 @@ const pinned=await definitions()
 const id=digest(JSON.stringify([versions,pinned,skill,...['music.json','music.mjs','reliability.mjs','loop.mjs','native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','runtime.mjs','transport.mjs'].map(f=>read('curation/'+f))])).slice(0,16)
 export const scoreDir='results/native-'+id
 const json=p=>existsSync(p)?JSON.parse(read(p)):null
-const system=skill+'\nSession restrictions override other workflows. You are Harold. Work in the current directory with the provided local catalog, index and files only. Do not publish, sign, upload or spend funds. For saved mixes, include the source cover, ordered chapters and verify the result. Report the filename.'
 const checker=read('curation/mp3.py')
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'"
 async function inspect(root){
@@ -83,7 +84,7 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
   const {kind,prompt,order}=definition(task)
   const trace=[],usage=[]
   let sources=inventory(root)
-  let turns=0,search=null,browse=false,notification='',cursor=0
+  let turns=0,search=null,browse=false,notification,cursor=0
   try{
     const final=await drive(api.ctx,root,system,prompt,model,async request=>{
       if(turns>=32)throw Error('Unfinished DSH session; unscored')
@@ -91,7 +92,8 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         const content=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n')
         const calls=m.content.filter(b=>b.type==='tool-call').map(({id,name,arguments:args})=>
           ({id,type:'function',function:{name,arguments:args}}))
-        return {role:m.role,content,...(calls.length?{tool_calls:calls}:{}),...(m.role==='tool'?{tool_call_id:m.toolCallId}:{})}
+        return {role:m.role,content,...(m.source?.kind==='skill-catalog'?{hostEvent:'catalog'}:{}),
+          ...(calls.length?{tool_calls:calls}:{}),...(m.role==='tool'?{tool_call_id:m.toolCallId}:{})}
       })
       for(const m of request.messages.slice(cursor)){
         if(m.role!=='tool')continue
@@ -99,6 +101,7 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         if(!entry)throw Error('Unmatched DSH tool event; unscored')
         entry.error=!!m.isError
         const text=m.content.map(x=>x.text??'').join('')
+        if(['download_status','list_downloads'].includes(entry.name))entry.resultHash=digest(text)
         if(!entry.error&&entry.name==='gazelle_music'&&/groupId: 81|Chris Zabriskie[^\n]*Cylinders|Cylinders[^\n]*FLAC/i.test(text))browse=true
         if(!entry.error&&entry.name==='prowlarr_search'&&entry.music){
           for(const hit of text.matchAll(/ref: (pl_[a-f0-9]+)/g))api.refs.add(hit[1])
@@ -110,15 +113,11 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
       }
       cursor=request.messages.length
       if(api.submitted&&!notification){
-        const done=await api.call('download_status',{id:'job_cc92'})
-        if(done.error||!api.completed)throw Error('Download fixture failed; unscored')
+        notification={index:messages.length,content:await api.wake()}
+        if(!api.completed)throw Error('Download fixture failed; unscored')
         sources=inventory(root)
-        notification=done.text
       }
-      if(notification){
-        const idx=messages.findIndex(m=>m.role==='tool'&&trace.some(t=>t.id===m.tool_call_id&&t.name==='download_file'&&!t.error))
-        if(idx>=0)messages[idx].content+='\nBackground download completed.\n'+notification
-      }
+      if(notification)messages.splice(notification.index,0,{role:'user',hostEvent:'download',content:notification.content})
       const settle=charge()
       const tools=request.tools.map(({name,description,parameters})=>({type:'function',function:{name,description,parameters}}))
       const reply=await complete({model,messages,tools,temperature:0,seed:314159,stream:false})
@@ -131,9 +130,9 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         let args
         try{args=JSON.parse(t.function.arguments)}catch{}
         const name=t.function.name
-        if(name==='gazelle_music'&&(args?.view==='graph'||args?.connectTo!==undefined||args?.depth!==undefined))
-          throw Error('Unsupported graph fixture; unscored')
         trace.push({id:t.id,turn:turns,name,music:args?.type==='music',
+          ...(name==='skill'?{skill:args?.name}:{}),
+          ...(['download_status','list_downloads'].includes(name)?{lookup:digest(args?.id??'pending')}:{}),
           ...(name==='download_file'?{refHash:typeof args?.ref==='string'?digest(args.ref):null}:{})})
       }
       return choice.message

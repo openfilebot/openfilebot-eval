@@ -13,7 +13,7 @@ import * as download from '../dsh-tool-download/lib/index.js'
 class Memory extends SessionDataService {}
 const ctx=new Context()
 for(const plugin of [Memory,Projection,Prompt,Tools,Registry])await ctx.plugin(plugin)
-const title='Chris Zabriskie - Cylinders',url='https://fixture.invalid/cc',id='job_cc92'
+const title='Chris Zabriskie - Cylinders',url='https://fixture.invalid/cc',id='dl_00000000cc92'
 let submitted=0,checked=0,n=0
 const client={
   async search({query}){

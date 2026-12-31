@@ -1,8 +1,16 @@
 const model='tencent/hy4.1-flash'
 export function payload(body){
   if(body.model!==model||body.stream!==false||
-     body.messages.filter(m=>m.role==='user').length!==1)throw Error('Unexpected pilot settings')
-  const {messages,tools,temperature,seed,stream}=body
+     body.messages.filter(m=>m.role==='user'&&!m.hostEvent).length!==1)throw Error('Unexpected pilot settings')
+  const {tools,temperature,seed,stream}=body
+  const seen=new Set()
+  const messages=body.messages.map(({hostEvent,...m})=>{
+    if(hostEvent===undefined)return m
+    if(m.role!=='user'||seen.has(hostEvent)||!(hostEvent==='catalog'&&m.content.includes('<available_skills>')||
+      hostEvent==='download'&&m.content.startsWith('Your background download "')))throw Error('Unexpected host event')
+    seen.add(hostEvent)
+    return m
+  })
   return JSON.stringify({model,messages,tools,temperature,seed,stream})
 }
 export function decode(raw){

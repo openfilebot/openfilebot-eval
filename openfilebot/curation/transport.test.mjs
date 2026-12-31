@@ -14,6 +14,10 @@ const body={model:'tencent/hy4.1-flash',stream:false,messages:[{role:'user',cont
 assert.deepEqual(JSON.parse(payload({...body,gold:'excluded',max_tokens:384,max_completion_tokens:12,reasoning:{enabled:false}})),{...body})
 assert.throws(()=>payload({...body,model:'other'}))
 assert.throws(()=>payload({...body,messages:[...body.messages,...body.messages]}))
+const reminder={role:'user',hostEvent:'catalog',content:'<available_skills></available_skills>'}
+assert.throws(()=>payload({...body,messages:[...body.messages,reminder,reminder]}))
+assert.throws(()=>payload({...body,messages:[...body.messages,{...reminder,content:'another request'}]}))
+assert.throws(()=>payload({...body,messages:[reminder]}))
 assert.throws(()=>decode('discard429'),/HTTP 429/)
 assert.throws(()=>decode('invalid200'),/Invalid response/)
 const result=decode(JSON.stringify({choices:[{message:{content:'fixture',reasoning:'excluded'}}]})+'200')

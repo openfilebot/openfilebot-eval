@@ -1,4 +1,7 @@
 import {dep,Memory,config,profileHash} from './loop.mjs'
+import {loadPlaybook} from '/opt/agent/bot-focus-core.mjs'
+export const harold=loadPlaybook('music')
+const SkillTool=await dep('dsh-tool-skill')
 import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
@@ -43,8 +46,13 @@ export const album='Chris Zabriskie - Cylinders'
 export async function registry(root,staging,available=true){
   const ctx=new Context()
   await ctx.plugin(Memory)
-  for(const [id,mod] of [['session-projection',Projection],['system-prompt',Prompt],['tools',Tools],['tool-registry-native',Registry]])
+  for(const [id,mod] of [['session-projection',Projection],['system-prompt',Prompt],['tools',Tools],['tool-registry-native',Registry],['skill',(await dep('dsh-skill')).default]])
     await ctx.plugin(mod,config(id))
+  // Use the native catalog and invocation hooks, without scanning host skills.
+  for(const {name,description,source,text} of harold.skills)
+    ctx.skills.register({name,description,source,content:text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/,'').trim()})
+  SkillTool.apply({skills:ctx.skills,tools:ctx.tools,on:ctx.on.bind(ctx),get:ctx.get.bind(ctx),
+    workingDirectory:{ensure:async()=>root,host:()=>undefined}},config('tool-skill'))
   const events=[]
   const matches=q=>{
     const terms=String(q??'').toLowerCase().match(/[a-z0-9]+/g)??[]
@@ -53,6 +61,12 @@ export async function registry(root,staging,available=true){
   }
   const seeds=available?6:0
   const gaz={
+    async exploreGraph({seeds,depth=2}){
+      return {seeds:await Promise.all(seeds.map(s=>gaz.getArtist(s))),depth,clusters:[],neighborEdgesCount:0,recommendations:[]}
+    },
+    async connectArtists({from,to}){
+      return {from:await gaz.getArtist(from),to:await gaz.getArtist(to),connected:true,path:[],sharedTags:['ambient'],sharedCollaborators:[]}
+    },
     async getArtist({artistName,artistId}){
       if(artistId!==71&&!matches(artistName))throw Error('No matching artist')
       return {artistId:71,name:'Chris Zabriskie',tags:[],similarArtists:[],collaborators:[],
@@ -60,24 +74,29 @@ export async function registry(root,staging,available=true){
         totalReleases:1,releasesTruncated:false,releases:[{groupId:81,groupName:'Cylinders',
           releaseTypeName:'Album',artistRoles:['Main'],formats:['FLAC'],tags:['ambient'],seeders:seeds,snatches:12}]}
     },
-    async browseReleases({query,sort='snatches',tags=[]}){
-      return {currentPage:1,pages:1,filters:{query,sort,tags},results:query&&!matches(query)?[]:[
+    async browseReleases({query,sort='snatches',tags=[],page=1,year,releaseType}){
+      const miss=page!==1||query&&!matches(query)||tags.some(t=>t.toLowerCase()!=='ambient')||
+        year!==undefined&&year!==2014||releaseType&&releaseType.toLowerCase()!=='album'
+      return {currentPage:page,pages:1,filters:{query,sort,tags,year,releaseType},results:miss?[]:[
         {artist:'Chris Zabriskie',artistIds:[71],groupId:81,groupName:'Cylinders',releaseType:'Album',
         tags:['ambient'],formats:['FLAC'],torrentCount:1,seeders:seeds,snatches:12}]}
     }
   }
   const url='https://fixture.invalid/cc/cylinders'
-  const tracker={async search({query}){
-    if(!matches(query))return []
+  const tracker={async listIndexers(){
+    return [{id:7,name:'Orpheus',enabled:true,supportsSearch:true,protocol:'torrent',searchTypes:['music','search'],categories:[{id:3000,name:'Audio'}]}]
+  },async search({query,indexerIds,categories,offset=0,type}){
+    if(!matches(query)||!['music','search'].includes(type)||indexerIds?.length&&!indexerIds.includes(7)||
+      categories?.length&&!categories.some(c=>[3000,3010,3040].includes(c)))return []
     const base={indexer:'Orpheus',indexerId:7,protocol:'torrent',categories:[],title:album}
     return [{...base,title:album+' [MP3 320]',seeders:93,downloadUrl:url+'/lossy'},
       {...base,title:album+' [FLAC] (unseeded)',seeders:0,downloadUrl:url+'/dead'},
       ...(available?[{...base,title:album+' [FLAC]',seeders:6,downloadUrl:url}]:[]),
-      {...base,title:album+' [MP3]',seeders:0,downloadUrl:url+'/stalled'}]
+      {...base,title:album+' [MP3]',seeders:0,downloadUrl:url+'/stalled'}].slice(offset)
   },async listIndexerStatuses(){return []}}
   let submitted=false,completed=false
   const refs=new Set(),history=[]
-  const id='job_cc92'
+  const id='dl_00000000cc92'
   const service={
     async submit({ref,url:direct,magnet,downloadUrl,magnetUrl}){
       const single=[direct,magnet,downloadUrl,magnetUrl].every(x=>x===undefined)
@@ -103,7 +122,7 @@ export async function registry(root,staging,available=true){
       })}
     }
   }
-  const selected=['gazelle_music','prowlarr_search','download_file','download_status','list_downloads','bash']
+  const selected=['skill','gazelle_music','prowlarr_indexers','prowlarr_search','download_file','download_status','list_downloads','bash']
   for(const [mod,client] of [[gazelle,gaz],[search,tracker],[download,service]])
     for(const t of mod.createTools(client,mod.resolveConfig({},()=>undefined)))if(selected.includes(t.name))ctx.tools.register(t)
   const executor={
@@ -126,12 +145,14 @@ export async function registry(root,staging,available=true){
   let seq=0
   async function call(name,args){
     if(!selected.includes(name))throw Error('Tool not registered')
-    if(name==='gazelle_music'&&(args.view==='graph'||args.connectTo!==undefined||args.depth!==undefined))
-      throw Error('Unsupported graph fixture; unscored')
     const batch=await ctx.tools.execute({signal:AbortSignal.timeout(130000),calls:[
       {id:'call'+(++seq),type:'tool-call',name,arguments:JSON.stringify(args)}]})
     const r=batch.results[0].result
     return {error:!!r.isError,text:r.content.map(x=>x.text??'').join('')}
   }
-  return {ctx,tools,call,events,refs,history,get submitted(){return submitted},get completed(){return completed}}
+  async function wake(){
+    const result=await service.status(id)
+    return download.wakeText({title:album},result)
+  }
+  return {ctx,tools,call,events,refs,history,wake,get submitted(){return submitted},get completed(){return completed}}
 }
