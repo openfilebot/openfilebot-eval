@@ -4,7 +4,7 @@ The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted
 
 ## Local LM Studio pilot
 
-The Windows supervisor loads one small model at a time on LM Studio's loopback-only server. WSLC runs the DSH loop, tools and grader; the Windows bridge only relays requests over standard I/O to the local endpoint. No API key or paid fallback. The first pass attempts routing on all eight selected models; the adaptive pass resumes saved tasks, screens the workflow only after all three prerequisites fail, and leaves provider errors unscored. The five-day queue ends January 4, 2027 at 23:39 Eastern.
+The Windows supervisor loads one small model at a time on LM Studio's loopback-only server. WSLC runs the DSH loop, tools and grader; the Windows bridge relays requests over standard I/O to the local endpoint. No API key or paid fallback. The first pass attempts isolated diagnostics and then routing on all eight selected models; the adaptive pass resumes saved tasks, screens the workflow only after all three prerequisites fail, and leaves provider errors unscored. The five-day queue ends January 4, 2027 at 23:39 Eastern.
 
 Each LM Studio completion gets one hour from request dispatch through the end of the response, renewed on every turn. A timeout is an unscored interruption, never a latency penalty. Manual stop and the campaign end still take precedence.
 
@@ -12,6 +12,17 @@ From this directory, use `Get-Content results/local/queue.json` to check progres
 
 - Stop local work with `New-Item -ItemType File LOCAL_STOP`. The separate `CAMPAIGN_STOP` stays in place for OpenRouter.
 - To resume after an authorized local stop, first verify the previous supervisor has exited and the local stop marker has been cleared. Start LM Studio if needed with `lms server start --bind 127.0.0.1 --port 1234`, then use `node curation/local-queue.mjs`. Do not launch a second supervisor.
+
+## Measuring progress below a full pass
+
+The 11 isolated probes in `steps.mjs` each start with a fresh workspace and take one model response. These are component tests, not autonomous DSH conversations. The evaluator supplies any prerequisite search result, selected reference or pending job via the native fixture plugins. It does not supply those answers to the seven full-session tasks.
+
+- **Intent and sequence:** measure label precision, recall and F1. `exactF1` uses parsed labels; `f1` also folds whitespace and hyphens in a closed vocabulary. Format and playback order have separate checks. No fuzzy matching of release references.
+- **Curation:** check the number of selections, membership in the catalog and artist diversity independently. This does not score musical taste.
+- **Discovery and selection:** test search construction, reading a seeder count, selecting the seeded lossless reference, and abstaining when none qualifies.
+- **Acquisition and recovery:** test submitting a supplied ref, recovering a missing handle, checking a known job and distinguishing queued from completed. Tool probes record tool choice, arguments, and actual execution separately. Incorrect tools are recorded but not executed.
+
+Results are under `results/local/<version>/<model>-<weight hash>/`. Inspect `steps/<task>.json` for evidence, `diagnostics.json` for step checks, and `scorecard.json` for full sessions. A changed GGUF produces a new directory even if the model key is reused. To compare compatible snapshots, run `node curation/compare-steps.mjs older/diagnostics.json newer/diagnostics.json`. Missing tasks are unpaired, not failures. A gained check can expose progress even when both strict outcomes fail. Do not combine these dependent checks into a leaderboard.
 
 ## Offline checks
 
@@ -21,6 +32,7 @@ From this directory in Windows PowerShell:
 wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/transport.test.mjs
 wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/reliability.test.mjs
 wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/native.test.mjs
+wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/steps.test.mjs
 ```
 
 These commands do not start inference. The old `install-haven.ps1` targets a separate deployment and is not required for this mounted checkout. The optional native download regression runs against the installed plugin registry:
