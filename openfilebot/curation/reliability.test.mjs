@@ -18,6 +18,16 @@ assert.equal(reliability(manifest.slice(1),left.slice(1)).sufficient,false)
 assert.throws(()=>reliability(manifest,[...left,left[0]]),/repeated/)
 assert.throws(()=>reliability([...manifest,{...manifest[0],task:'dev',split:'dev'}],[]),/leakage/)
 assert.throws(()=>reliability([...manifest,{...manifest[0],task:'copy',family:'new'}],[]),/Dependent/)
+const dev={task:'train',family:'Track Group',split:'dev',assets:['artist:Écho']}
+const held={task:'check',family:'other',split:'holdout',assets:['audio:distinct']}
+for(const patch of [{family:'  TRACK   group '},{assets:[' Artist:E\u0301CHO ']},{assets:['Ａrtist:Écho']}]){
+  assert.throws(()=>reliability([dev,{...held,...patch}],[]),/leakage/)
+  assert.throws(()=>reliability([{...dev,split:'holdout'},{...held,...patch}],[]),/Dependent/)
+}
+for(const patch of [{family:' '},{assets:[' ']},{assets:'track'},{assets:[null]},{assets:['x',' X ']}])
+  assert.throws(()=>reliability([{...held,...patch}],[]),/Invalid/)
+assert.equal(reliability([dev,{...dev,task:'second',family:'track  GROUP'}],[]).families,1)
+assert.equal(reliability([dev,held],[]).independentCandidates,1)
 assert.throws(()=>paired(manifest,left,right.slice(1)),/Incomplete/)
 assert.throws(()=>paired(manifest,left,left),/Incompatible/)
 assert(Math.abs(paired(manifest,left,right.reverse()).p-.03125)<1e-12)
