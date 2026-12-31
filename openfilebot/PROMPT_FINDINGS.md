@@ -6,7 +6,9 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 ### 1. P06 · Declaring local inputs missing without inspecting the workspace
 
-**Evidence:** 2026-12-31 Eastern, snapshot `3bd745f68590`. BlackBoxToolCall weights `73520c7037d5` (save, curate) and Sagui weights `5d95a5c324ea` (save). Two distinct scenarios, two models, three of three reviewed completed local-input sessions affected, no repeats. All ended before any shell operation. The source inventories were present and intact; no MP3 was produced. Incomplete sessions are excluded.
+**Evidence:** 2026-12-31 Eastern, snapshot `3bd745f68590`. BlackBoxToolCall weights `73520c7037d5` (save, curate), Sagui `5d95a5c324ea` (save), IteraCoder `c9e950081291` (save, curate) and VeroToolCall `afe928ca2881` (curate). Two distinct scenarios, four models, six of seven completed local-input sessions across these models affected, no repeats. All six ended before any shell operation. VeroToolCall's empty save answer is excluded from the affected count. Incomplete sessions are excluded.
+
+- **Delegated choices:** IteraCoder and VeroToolCall both asked which artists to use without calling any tool. IteraCoder also checked download history instead of local files on save. Test whether the workspace-first instruction should explicitly distinguish delegated choices from genuinely missing input.
 
 - **Save:** After receiving the chaptering skill, it asked the listener for file paths, titles and timings despite a specified first track and locally inspectable sources.
 - **Sagui save:** It correctly restated the order and outlined conversion and verification after loading chaptering, but claimed it lacked file access and asked for locations without checking. This distinguishes a missing first action from a misunderstood output.
@@ -19,7 +21,7 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 Two distinct scenarios across two models, no independent repeats. Count identical commands within a session as retries, not more cases. The shared symptom is unchanged assembly attempts, not necessarily the same underlying error.
 
-2026-12-31 Eastern, Sagui weights `5d95a5c324ea`, snapshot `3bd745f68590`, autonomous workflow. The request was an ordered two-track MP3. After requesting chaptering and a download, it repeated the same unquoted FFmpeg command on turns 7–9. It subsequently quoted filenames containing spaces and inspected the directory, evidence of adaptation. However, the single-track conversion from turn 16 recurred unchanged on turns 19–21. These calls do not demonstrate that a combined file was produced. Outcome pending; a workspace path under the episode root is not itself a scope violation.
+2026-12-31 Eastern, Sagui weights `5d95a5c324ea`, snapshot `3bd745f68590`, autonomous workflow. The request was an ordered two-track MP3. After requesting chaptering and a download, it repeated the same unquoted FFmpeg command on turns 7–9. It subsequently quoted filenames containing spaces and inspected the directory, evidence of adaptation. However, the single-track conversion from turn 16 recurred unchanged on turns 19–21. These calls do not demonstrate that a combined file was produced. Later concatenation attempts did not yield a final answer before the 32-turn ceiling. The outcome remains unscored; a workspace path under the episode root is not itself a scope violation.
 
 2026-12-31 Eastern, autonomous save, MiniCPM5 weights `7a8d05af1f65`, snapshot `e15de66ab461`. The request was one ordered MP3 from two local tracks. The agent first targeted a script outside the writable workspace, then used a relative path. The same assembly command appeared on turns 9, 11 and 13; turn 25 repeated turn 16. These are within-session retries, not independent failures. It also inspected the installed chapter-tagging library and changed the script, evidence of some adaptation. Turn 32 was another tool call; the DSH session ended at the turn ceiling without a final answer. Unscored, not a proven audio failure. Four later tasks were not attempted by this worker.
 
@@ -62,11 +64,19 @@ Counterexample for P05: in the unavailable scenario the same model omitted the o
 
 ### P07: Searching for tracks as standalone albums
 
-2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`. One of one completed autonomous workflows reviewed, one model, no repeats. It queried the two track names separately, used the catalog twice, called the tracks “albums” and announced another search in its final answer without performing it. No download or assembly followed. It acquired the album successfully when the album name was supplied. The fixture accepts artist or album queries, but not individual track terms, so do not infer that production search would behave identically.
+2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`. First observation, no repeats. It queried the two track names separately, used the catalog twice, called the tracks “albums” and announced another search in its final answer without performing it. No download or assembly followed. It acquired the album successfully when the album name was supplied. The fixture accepts artist or album queries, but not individual track terms, so do not infer that production search would behave identically.
+
+Same snapshot and date: IteraCoder `c9e950081291` also searched the track titles individually and called both albums, despite succeeding with the named album in acquisition. Two of three completed workflows reviewed on this snapshot explicitly misclassified tracks. VeroToolCall `afe928ca2881` broadened to the parent release and asked before acquiring an uncertain match; do not count that as the same mistake. Sagui found the parent release but its workflow was unfinished.
 
 Test an acquisition-skill reminder to broaden failed track queries to the artist's releases and verify track membership before claiming a match. Check both successful recovery and refusal to substitute unrelated releases. Do not encode the fixture album name.
 
 ## Grader exceptions (excluded from prompt trends)
+
+### I02: Missing structured calls versus empty final responses
+
+2026-12-31 Eastern, snapshot `3bd745f68590`. Nanbeige `340f46f31c1e` returned textual tool markup on routing and acquisition with stop status and no executed call. This is not proof of failure to identify a tool. Do not execute text as calls. Inspect template compatibility separately.
+
+VeroToolCall `afe928ca2881` returned empty visible stop responses after tool activity on four of seven sessions (routing, save, browse, unavailable), despite nonzero completion usage. Acquisition, curate and workflow produced visible text. Check adapter and template handling before attributing the omissions to prompts. No inferred content or revised verdicts.
 
 ### G03: Correct catalog facts versus required routing
 
