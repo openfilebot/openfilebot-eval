@@ -151,6 +151,8 @@ UniMerge `e9020ce7714f`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern: save, brow
 
 The same MiniCPM5 candidate also hit context overflow on workflow turn 30 after a parent-release search, transfer requests and shell operations. Baseline workflow ended at the turn limit. Two B scenarios on one model now have confirmed input overflow; both are unpaired. In contrast, B completed curate in 28 turns. Turn count alone does not establish the cause or whether an artifact was valid.
 
+**Candidate B generation stops:** BugioVision `b4948e7615b9`, snapshot `72690ec140f0`, 2026-12-31 Eastern. Two of seven scenarios ended at exactly 16,384 tokens on turn 8: save (5,592 input + 10,792 completion) and workflow (7,142 + 9,242). Save repeats the baseline length stop on the same input. On workflow, A (`eec26ed0e7e7`) stopped after four tracker searches and failed. B requested a transfer, loaded a skill and attempted FFmpeg twice, adding quotes around a spaced filename on retry. That is a changed command, not an unchanged P04 retry. Neither a verified artifact nor a strict gain can be inferred. Both B cases remain unscored. The same two scenarios were interrupted on MiniCPM5, but during input processing, not generation. Keep the mechanisms separate in diagnostics.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
