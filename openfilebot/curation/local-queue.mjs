@@ -1,4 +1,6 @@
 // Windows supervisor for the bounded, device-only music pilot.
+import {randomInt} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {existsSync,mkdirSync,writeFileSync,unlinkSync,appendFileSync,openSync,closeSync} from 'node:fs'
 import {save} from './runtime.mjs'
@@ -12,7 +14,17 @@ const log=dir+'/queue.log'
 const end=Date.parse('2027-01-04T23:39:00-05:00')
 const stopped=()=>existsSync('LOCAL_STOP')||Date.now()>=end
 const lms=join(homedir(),'.lmstudio','bin','lms.exe')
-const models=['unimerge','verotoolcall','blackboxtoolcall','sagui','bugiovision','iteracoder','dory','majorana1']
+const planFile=dir+'/random-order.json'
+const clean=s=>String(s).replace(/[\r\n|]+/g,' ').slice(-350)
+const loads=async()=> (await getModels()).flatMap(m=>m.loaded_instances.map(i=>i.id))
+function publish(plan){
+  save(planFile,plan)
+  const lines=['# Local model list','','Random order, one model at a time. Load and provider errors are unscored.','',
+    '| Order | Model | Tool training advertised | Status | Note | Updated (UTC) |',
+    '|---:|---|---|---|---|---|']
+  plan.forEach((m,i)=>lines.push('| '+[i+1,clean(m.key),m.tools?'Yes':'No',m.status,clean(m.note??''),m.updated??''].join(' | ')+' |'))
+  writeFileSync('MODELS.md',lines.join('\n')+'\n')
+}
 const state=(status,model,phase)=>{
   const s={status,model,phase,pid:process.pid,updated:new Date().toISOString()}
   save(dir+'/queue.json',s)
@@ -24,28 +36,54 @@ writeFileSync(lock,String(process.pid),{flag:'wx'})
 const fd=openSync(log,'a')
 const run=(bin,args)=>spawnSync(bin,args,{windowsHide:true,stdio:['ignore',fd,fd]}).status===0
 try{
-  const unavailable=new Set()
-  for(const phase of ['routing','adaptive']){
-    for(const model of models){
-      if(stopped())break
-      if(unavailable.has(model))continue
-      const key='eval-'+model
-      const info=(await getModels()).find(m=>m.key===model)
-      if(!info?.capabilities?.trained_for_tool_use){state('unsupported',model,phase);continue}
-      state('loading',model,phase)
-      if(!info.loaded_instances.some(i=>i.id===key)&&
-          !run(lms,['load',model,'-c','16384','--identifier',key,'--ttl','7200','-y'])){
-        state('load-error',model,phase);unavailable.add(model);continue
+  const plan=existsSync(planFile)?JSON.parse(readFileSync(planFile)):[]
+  const inventory=await getModels()
+  const fresh=inventory.filter(m=>m.type==='llm'&&!plan.some(p=>p.key===m.key))
+  for(let i=fresh.length-1;i>0;i--){
+    const j=randomInt(i+1)
+    ;[fresh[i],fresh[j]]=[fresh[j],fresh[i]]
+  }
+  for(const m of fresh)plan.push({key:m.key,tools:!!m.capabilities?.trained_for_tool_use,status:'queued'})
+  if(!plan.length)throw Error('No local LLMs found')
+  publish(plan)
+  for(const entry of plan){
+    if(stopped())break
+    if(!['queued','loading','running','stopped'].includes(entry.status))continue
+    const model=entry.key,key='eval-'+model
+    const mark=(status,note='')=>{
+      Object.assign(entry,{status,note,updated:new Date().toISOString()})
+      publish(plan)
+      state(status,model,'adaptive')
+    }
+    const active=await loads()
+    if(active.some(id=>id.startsWith('eval-')&&id!==key))throw Error('Another evaluation model is loaded')
+    if(!/^[a-z0-9-]+$/.test(model)){mark('unsupported','Unsupported local identifier');continue}
+    mark('loading')
+    try{
+      if(!active.includes(key)){
+        const r=spawnSync(lms,['load',model,'-c','16384','--parallel','1','--identifier',key,'--ttl','7200','-y'],
+          {encoding:'utf8',windowsHide:true,timeout:600000})
+        if(r.status!==0){
+          const why=clean(r.error?.message||r.stderr||r.stdout||'LM Studio exit '+r.status)
+          mark(stopped()?'stopped':'load-error',why)
+          continue
+        }
       }
-      try{
-        if(stopped())break
-        state('running',model,phase)
-        const ok=run(process.execPath,['curation/local.mjs',model,...(phase==='routing'?['routing']:[])])
-        state(ok?'finished':'unscored-error',model,phase)
-        if(!ok)unavailable.add(model)
-      }finally{run(lms,['unload',key])}
+      const info=(await getModels()).find(m=>m.key===model)
+      const instance=info?.loaded_instances.find(i=>i.id===key)
+      if(!instance||instance.config.context_length!==16384){
+        mark('load-error',instance?'Incompatible context length':'Requested model instance missing')
+        continue
+      }
+      if(stopped()){mark('stopped');break}
+      mark('running')
+      const ok=run(process.execPath,['curation/local.mjs',model])
+      mark(stopped()?'stopped':ok?'finished':'unscored-error',ok?'':'Worker interrupted or incompatible; see queue.log')
+    }finally{
+      if((await loads()).includes(key))run(lms,['unload',key])
+      if((await loads()).includes(key))throw Error('Previous model still loaded; refusing overlap')
     }
   }
-  state(stopped()?'stopped':unavailable.size?'finished-with-errors':'finished')
+  state(stopped()?'stopped':plan.some(m=>m.status!=='finished')?'finished-with-errors':'finished')
 }catch(err){state('interrupted');appendFileSync(log,String(err)+'\n');throw err}
 finally{closeSync(fd);unlinkSync(lock)}

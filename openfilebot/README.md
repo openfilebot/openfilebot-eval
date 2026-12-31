@@ -6,7 +6,7 @@ The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted
 
 ## Local LM Studio pilot
 
-The Windows supervisor loads one small model at a time on LM Studio's loopback-only server. WSLC runs the DSH loop, tools and grader; the Windows bridge relays requests over standard I/O to the local endpoint. No API key or paid fallback. The first pass attempts routing on all eight selected models; the adaptive pass resumes saved tasks, screens the workflow only after all three prerequisites fail, and leaves provider errors unscored. The five-day queue ends January 4, 2027 at 23:39 Eastern.
+The Windows supervisor shuffles installed LM Studio language models once, records the order in `results/local/random-order.json` and updates [the model list](MODELS.md). Restarting preserves order and appends newly discovered models. Embeddings are excluded. Tool-training metadata is advisory. Each model loads with parallelism 1, runs its adaptive suite and unloads before the next load. Loading failures are recorded and skipped; provider errors remain unscored. The workflow is screened only after all three prerequisites fail. WSLC runs the DSH loop, tools and grader; the Windows bridge relays requests over standard I/O to loopback only. No API key or paid fallback. The five-day queue ends January 4, 2027 at 23:39 Eastern.
 
 Each LM Studio completion gets one hour from request dispatch through the end of the response, renewed on every turn. A timeout is an unscored interruption, never a latency penalty. Manual stop and the campaign end still take precedence.
 
