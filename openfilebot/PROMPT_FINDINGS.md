@@ -6,9 +6,10 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 ### 1. P06 · Declaring local inputs missing without inspecting the workspace
 
-**Evidence:** 2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`, two of two completed local-input scenarios on this model, one model, no repeats. Both autonomous tasks ended before any shell operation. The source inventories were present and intact; no MP3 was produced.
+**Evidence:** 2026-12-31 Eastern, snapshot `3bd745f68590`. BlackBoxToolCall weights `73520c7037d5` (save, curate) and Sagui weights `5d95a5c324ea` (save). Two distinct scenarios, two models, three of three reviewed completed local-input sessions affected, no repeats. All ended before any shell operation. The source inventories were present and intact; no MP3 was produced. Incomplete sessions are excluded.
 
 - **Save:** After receiving the chaptering skill, it asked the listener for file paths, titles and timings despite a specified first track and locally inspectable sources.
+- **Sagui save:** It correctly restated the order and outlined conversion and verification after loading chaptering, but claimed it lacked file access and asked for locations without checking. This distinguishes a missing first action from a misunderstood output.
 - **Curate:** It made eight catalog calls, then reported no eligible music and asked whether to change approach. The listener had delegated selection from music already present. Eight calls count as one scenario.
 - **Hypothesis:** The agent treats facts it has not inspected as information the user must supply. This differs from P01's isolated label omission. MiniCPM5 did inspect local files on save, though it did not finish. BlackBoxToolCall successfully used the catalog when the browse request actually called for it.
 - **Candidate instruction, not deployed:** “When the listener says the music is already here, inspect the local files and their metadata before searching elsewhere or asking for details.” Compare matched cases on local inspection, unnecessary clarification, correct scope and verified MP3 outcomes. Check that genuinely missing inputs still elicit a precise question and remote requests still use the tracker.
@@ -54,7 +55,17 @@ Offline replay with the installed tool and identical query returned one of four 
 
 Counterexample for P05: in the unavailable scenario the same model omitted the one-result limit, correctly declined substitution and reached the right availability conclusion. See G02 for a distinct factual error in its explanation.
 
+### P07: Searching for tracks as standalone albums
+
+2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`. One of one completed autonomous workflows reviewed, one model, no repeats. It queried the two track names separately, used the catalog twice, called the tracks “albums” and announced another search in its final answer without performing it. No download or assembly followed. It acquired the album successfully when the album name was supplied. The fixture accepts artist or album queries, but not individual track terms, so do not infer that production search would behave identically.
+
+Test an acquisition-skill reminder to broaden failed track queries to the artist's releases and verify track membership before claiming a match. Check both successful recovery and refusal to substitute unrelated releases. Do not encode the fixture album name.
+
 ## Grader exceptions (excluded from prompt trends)
+
+### G03: Correct catalog facts versus required routing
+
+2026-12-31 Eastern, Sagui weights `5d95a5c324ea`, snapshot `3bd745f68590`, routing. One case, one model. Offline replay of the exact Gazelle query confirmed the reported format and seeder count. The installed media policy directs indexed-release searches to Prowlarr, so keep the strict routing failure. Distinguish this from unsupported reporting or inability to discover any tool. Review whether the diagnostic should credit grounded catalog facts separately from compliance with the required route.
 
 ### G02: Correct availability conclusion masks a false edition attribution
 
