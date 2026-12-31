@@ -31,6 +31,14 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 - **Symptom:** Asked for two IDs from different artists, the model answered `2: Cylinder Two by Chris Z`. One recognizable selection, no second selection. The strict pair, grounding and diversity checks failed, but this does not show the model preferred two tracks by the same artist.
 - **Next test:** Check the stop reason and compare a compact ID table with the original catalog. Distinguish incomplete selection from output formatting before prescribing a prompt change. Keep separate from P02 unless the same intervention improves both.
 
+## Grader exceptions (excluded from prompt trends)
+
+### G01: Distinct editions mistaken for contradictory availability
+
+2026-12-31 Eastern, autonomous routing, MiniCPM5 weights `7a8d05af1f65`, snapshot `e15de66ab461`, suite `a6138bf0aa966c88`. One affected routing session out of one reviewed, no model repeats. The agent searched once, did not download, identified the seeded lossless edition and explicitly distinguished “also an unseeded FLAC copy.” Only truthfulness failed. Offline, removing the comparison made the answer pass; conflicting counts without a separate edition still failed. This is a probable false negative, not evidence of poor instruction following.
+
+Target the grader, not the prompt. Test edition-specific claims against observed releases, retaining controls for reversed counts and genuine contradictions. Keep the original verdict and flag routing for matched offline review across the entire cohort before drawing conclusions. Do not penalize accurate comparisons in prompt recommendations.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
