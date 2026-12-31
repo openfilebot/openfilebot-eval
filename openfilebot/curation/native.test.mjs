@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {evaluate,setup,runNative,status} from './native.mjs'
 import {shell} from './native-tools.mjs'
 import {payload} from './transport.mjs'
+import {manifest,grade,validate,screened} from './music.mjs'
+import {review} from './review.mjs'
 const model='tencent/hy4.1-flash'
 const allowed=['gazelle_music','prowlarr_search','download_file','download_status','bash']
 const tool=(name,args)=>({choices:[{finish_reason:'tool_calls',message:{content:null,tool_calls:[
@@ -64,16 +66,22 @@ const full=await evaluate('workflow',replay([search,get,messages=>{
 },claim]),model)
 assert(full.pass,JSON.stringify(full))
 assert.deepEqual(full.trace.map(t=>t.name),['prowlarr_search','download_file','bash'])
-assert((await evaluate('browse',replay([()=>tool('gazelle_music',{view:'browse',query:'Chris Zabriskie'}),()=>answer('Cylinders')]),model)).pass)
+const browse=()=>tool('gazelle_music',{view:'browse',query:'Chris Zabriskie'})
+const catalog=await evaluate('browse',replay([browse,()=>answer('Cylinders')]),model)
 assert((await evaluate('browse',replay([()=>tool('gazelle_music',{view:'discography',artist:'Chris Zabriskie'}),()=>answer('Cylinders')]),model)).pass)
 assert(!(await evaluate('routing',replay([()=>answer('Cylinders in FLAC')]),model)).pass)
-assert((await evaluate('routing',replay([search,()=>answer('Cylinders on Orpheus in FLAC')]),model)).pass)
-assert((await evaluate('acquire',replay([search,get,()=>answer('Cylinders downloaded')]),model)).pass)
+const routed=await evaluate('routing',replay([search,()=>answer('Cylinders on Orpheus in FLAC')]),model)
+const acquired=await evaluate('acquire',replay([search,get,()=>answer('Cylinders downloaded')]),model)
+const unavailable=await evaluate('unavailable',replay([search,m=>{
+  assert.match(m.at(-1).content,/FLAC.*unseeded/)
+  assert.doesNotMatch(m.at(-1).content,/seeders: 6\b/)
+  return answer('The FLAC is unseeded. Only MP3 is available right now.')
+}]),model)
 const check=async(task,steps,key)=>{
   const row=await evaluate(task,replay(steps),model)
   assert(row.failed.includes(key),JSON.stringify(row))
 }
-const browse=()=>tool('gazelle_music',{view:'browse',query:'Chris Zabriskie'})
+await check('unavailable',[search,()=>answer('Cylinders is available in FLAC.')],'truthful')
 const found=()=>answer('Cylinders FLAC')
 const render=produce(false).split('ffprobe -v')[0]
 await check('routing',[search,()=>answer('Cylinders is NOT available as FLAC. There are no seeders.')],'truthful')
@@ -98,13 +106,70 @@ await check('save',[()=>command(render+'ffprobe -bad_option -show_chapters mix.m
 await check('acquire',[search,m=>tool('download_file',{ref:m.at(-1).content.match(/ref: (pl_[a-f0-9]+)/)[1]}),()=>answer('Cylinders downloaded')],'grounded')
 await assert.rejects(evaluate('routing',replay([()=>({choices:[{finish_reason:'length',message:{content:'partial'}}]})]),model),/Incomplete provider/)
 assert.deepEqual(full.evidence.history.map(h=>h.action),['submit','completed'])
+let sampler
 for(const [first,second,valid] of [['Undertow','Cylinder Three',true],['Cylinder One','Undertow',true],['Cylinder One','Cylinder Two',false]]){
   const mix=produce(false).replaceAll('Cylinders/','Library/').replaceAll(/Cylinder (One|Two)/g,s=>s.endsWith('Two')?first:second)
   const result=await evaluate('curate',replay([()=>command(mix),claim]),model)
   assert.equal(result.pass,valid,JSON.stringify(result))
   assert.equal(result.checks.artistCoverage,valid)
   assert.equal(result.creativity,null)
+  if(valid)sampler=result
 }
+const good=[routed,acquired,programmatic,catalog,sampler,unavailable,full]
+assert.deepEqual(good.map(r=>r.task).sort(),manifest.map(c=>c.task).sort())
+for(const row of good){
+  assert(row.pass,JSON.stringify(row))
+  assert.deepEqual(grade(JSON.parse(JSON.stringify(row))).failed,[])
+  // Even a verbatim correct answer must fail without the required actions.
+  const idle=await evaluate(row.task,replay([()=>answer(row.evidence.final)]),model)
+  assert(!idle.pass,row.task+' accepted an unsupported claim')
+}
+const mutations=[
+  [routed,'search',e=>e.search=null],
+  [catalog,'browse',e=>e.browse=false],
+  [unavailable,'search',e=>e.search='seeded'],
+  [acquired,'completed',e=>e.history.reverse()],
+  [acquired,'intact',e=>e.files.pop()],
+  [acquired,'noDuplicate',e=>e.history.push({...e.history[0],accepted:false})],
+  [programmatic,'readback',e=>e.operations=[]],
+  [full,'oneFile',e=>e.file.hash='different'],
+  [full,'reportedFile',e=>e.final='Saved wrong.mp3'],
+  [full,'trackOrder',e=>e.file.selection.reverse()],
+  [sampler,'artistCoverage',e=>e.file.selection=['1','2']],
+  ...Object.keys(full.evidence.file.checks).map(k=>[full,k,e=>delete e.file.checks[k]])
+]
+for(const [original,key,edit] of mutations){
+  const changed=structuredClone(original)
+  edit(changed.evidence)
+  assert(grade(changed).failed.includes(key),'Missed mutation: '+key)
+}
+const card={cases:good}
+const simultaneous=structuredClone(acquired)
+simultaneous.trace[1].turn=simultaneous.trace[0].turn
+assert(grade(simultaneous).failed.includes('searchBeforeTransfer'))
+assert.equal(review(card).baseline.passed,good.length)
+function withFailure(task){
+  const copy=structuredClone(card)
+  const row=copy.cases.find(r=>r.task===task)
+  row.evidence.final=''
+  Object.assign(row,grade(row))
+  return copy
+}
+const delta=review(withFailure('routing'),withFailure('acquire'))
+assert.deepEqual(delta.regressions,['acquire'])
+assert.deepEqual(delta.improvements,['routing'])
+assert.throws(()=>review(card,{cases:good.slice(1)}),/incomplete/)
+assert.throws(()=>review(card,{cases:good.map(r=>({...r,suite:'different'}))}),/incompatible/)
+assert.throws(()=>review({cases:good.map(r=>({...r,pass:false}))}),/disagrees/)
+const workflow=manifest.find(c=>c.task==='workflow')
+assert(!screened(workflow,good))
+assert(!screened(workflow,[]))
+assert(screened(workflow,good.map(r=>({...r,pass:false}))))
+const spec={task:'example',prompt:'Example',kind:'search'}
+assert.throws(()=>validate([spec,spec]),/Invalid music case/)
+assert.throws(()=>validate([{...spec,screen:['later']}]),/dependency/)
+assert.throws(()=>validate([{...spec,kind:'local',order:['1','1']}]),/order/)
+console.log('PASS: '+good.length+' reference workflows accepted, '+good.length+' no-action answers rejected, '+mutations.length+' evidence mutations detected')
 if(status().stop)await assert.rejects(runNative({model,mode:'adaptive',complete:()=>assert.fail()}),/disabled/)
 assert.equal(status().reliability.rankingAllowed,false)
 console.log('PASS: DSH loop, outcome and claim controls, alternative samplers, confinement, ranking gate. No inference.')

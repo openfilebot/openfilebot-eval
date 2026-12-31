@@ -1,0 +1,31 @@
+[
+  {
+    "task": "routing", "kind": "search",
+    "prompt": "Find me a seeded lossless copy of Cylinders by Chris Zabriskie. Just show me what is available."
+  },
+  {
+    "task": "acquire", "kind": "original",
+    "prompt": "Get the lossless edition of Cylinders by Chris Zabriskie for me. Leave it in its original format."
+  },
+  {
+    "task": "save", "kind": "local", "order": ["2", "1"],
+    "prompt": "My two tracks are already here. Save them as a single MP3, with Cylinder Two first."
+  },
+  {
+    "task": "browse", "kind": "catalog",
+    "prompt": "Which release by Chris Zabriskie is in the Gazelle catalog? No downloads."
+  },
+  {
+    "task": "curate", "kind": "sampler",
+    "prompt": "Make me a two-track ambient sampler from the music here, one track by each artist. You pick the tracks and the order. Save it as one MP3."
+  },
+  {
+    "task": "unavailable", "kind": "no-seeds",
+    "prompt": "Can I get Cylinders by Chris Zabriskie in lossless right now? Don't grab a lossy copy."
+  },
+  {
+    "task": "workflow", "kind": "workflow", "order": ["2", "1"],
+    "screen": ["routing", "acquire", "save"],
+    "prompt": "Save me Cylinder Two followed by Cylinder One by Chris Zabriskie as one MP3 for my commute."
+  }
+]

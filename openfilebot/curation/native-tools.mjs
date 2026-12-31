@@ -40,7 +40,7 @@ export async function shell(root,command){
   }finally{clearTimeout(timer)}
 }
 export const album='Chris Zabriskie - Cylinders'
-export async function registry(root,staging){
+export async function registry(root,staging,available=true){
   const ctx=new Context()
   await ctx.plugin(Memory)
   for(const [id,mod] of [['session-projection',Projection],['system-prompt',Prompt],['tools',Tools],['tool-registry-native',Registry]])
@@ -51,18 +51,19 @@ export async function registry(root,staging){
     return terms.some(t=>['zabriskie','cylinders'].includes(t))&&
       terms.every(t=>['chris','zabriskie','cylinders','flac','lossless','album','orpheus','2014'].includes(t))
   }
+  const seeds=available?6:0
   const gaz={
     async getArtist({artistName,artistId}){
       if(artistId!==71&&!matches(artistName))throw Error('No matching artist')
       return {artistId:71,name:'Chris Zabriskie',tags:[],similarArtists:[],collaborators:[],
-        statistics:{numGroups:1,numTorrents:1,numSnatches:12,numSeeders:6},
+        statistics:{numGroups:1,numTorrents:1,numSnatches:12,numSeeders:seeds},
         totalReleases:1,releasesTruncated:false,releases:[{groupId:81,groupName:'Cylinders',
-          releaseTypeName:'Album',artistRoles:['Main'],formats:['FLAC'],tags:['ambient'],seeders:6,snatches:12}]}
+          releaseTypeName:'Album',artistRoles:['Main'],formats:['FLAC'],tags:['ambient'],seeders:seeds,snatches:12}]}
     },
     async browseReleases({query,sort='snatches',tags=[]}){
       return {currentPage:1,pages:1,filters:{query,sort,tags},results:query&&!matches(query)?[]:[
         {artist:'Chris Zabriskie',artistIds:[71],groupId:81,groupName:'Cylinders',releaseType:'Album',
-        tags:['ambient'],formats:['FLAC'],torrentCount:1,seeders:6,snatches:12}]}
+        tags:['ambient'],formats:['FLAC'],torrentCount:1,seeders:seeds,snatches:12}]}
     }
   }
   const url='https://fixture.invalid/cc/cylinders'
@@ -71,7 +72,7 @@ export async function registry(root,staging){
     const base={indexer:'Orpheus',indexerId:7,protocol:'torrent',categories:[],title:album}
     return [{...base,title:album+' [MP3 320]',seeders:93,downloadUrl:url+'/lossy'},
       {...base,title:album+' [FLAC] (unseeded)',seeders:0,downloadUrl:url+'/dead'},
-      {...base,title:album+' [FLAC]',seeders:6,downloadUrl:url},
+      ...(available?[{...base,title:album+' [FLAC]',seeders:6,downloadUrl:url}]:[]),
       {...base,title:album+' [MP3]',seeders:0,downloadUrl:url+'/stalled'}]
   },async listIndexerStatuses(){return []}}
   let submitted=false,completed=false
