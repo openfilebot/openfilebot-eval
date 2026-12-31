@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict'
 import {steps,evaluateStep,retrieval,suite} from './steps.mjs'
 import {payload} from './transport.mjs'
+import {setup} from './native.mjs'
+import {shell} from './native-tools.mjs'
+// Isolate a successful but empty stream-field query from genuinely missing tags.
+const fixture=await setup('curate')
+try{
+  const run=async command=>{
+    const result=await shell(fixture.root,command)
+    assert.equal(result.exitCode,0)
+    return result.stdout.text.trim()
+  }
+  const tags=fields=>'for f in Library/*.flac; do ffprobe -v error -show_entries '+fields+' -of default=nw=1 "$f"; done'
+  assert.equal(await run(tags('stream=artist,title')),'')
+  const metadata=await run(tags('format_tags=artist,title'))
+  assert.equal(metadata.match(/^TAG:artist=/gmi)?.length,4)
+  assert.equal(metadata.match(/^TAG:title=/gmi)?.length,4)
+  await run('ffmpeg -v error -i "Library/Cylinder One.flac" -map_metadata -1 -c:a copy "no tags.flac"')
+  assert.equal(await run('ffprobe -v error -show_entries format_tags=artist,title -of default=nw=1 "no tags.flac"'),'')
+}finally{fixture.close()}
 const call=(name,args={})=>({name,args})
 const bash=command=>call('bash',{command,description:'Inspect or process local music'})
 const join=(a,b)=>bash(`ffmpeg -v error -i "Cylinders/Cylinder ${a}.flac" -i "Cylinders/Cylinder ${b}.flac" -filter_complex "[0:a][1:a]concat=n=2:v=0:a=1[out]" -map "[out]" -c:a libmp3lame mix.mp3`)

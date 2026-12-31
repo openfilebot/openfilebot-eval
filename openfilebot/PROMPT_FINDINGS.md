@@ -72,6 +72,12 @@ Counterexample for P05: in the unavailable scenario the same model omitted the o
 
 ## Watchlist
 
+### P11: Empty metadata query mistaken for missing tags
+
+2026-12-31 Eastern, IteraCoder `c9e950081291`, B `72690ec140f0`, curate. One model, one scenario. Unlike A (`3bd745f68590`, P06), B listed the library and attempted metadata inspection before asking for artists. Its fallback queried `stream=artist,title` and suppressed errors. It concluded the files had no tags. Sagui's invalid option on the same task (P10) is a different failure, not a second example of this query.
+
+Offline control in `steps.test.mjs`: that stream query succeeded with no fields, while `format_tags=artist,title` returned four artists and four titles (one pair per file, not four distinct artists). Removing tags from a synthetic copy left the corrected query empty. Target the local inspection rule: read file tags before asking, and preserve the option to request genuinely missing information. This validates the tool behavior, not model uptake. Do not count either fixture as a model result.
+
 ### P09: A guessed directory is mistaken for the whole workspace
 
 2026-12-31 Eastern, BugioVision `b4948e7615b9`, candidate `72690ec140f0`. One completed local sampler case. A (`eec26ed0e7e7`) searched the catalog and asked for artists without inspecting local files (P06). B tried listing `/workspace/` and creating that directory, received exits 2 and 1, then claimed it lacked access and asked for paths. The strict result stayed fail. B attempted inspection, so do not count it as another P06 omission. A failed probe of one path does not establish a permissions failure.
