@@ -4,6 +4,26 @@ See [Prompt findings](PROMPT_FINDINGS.md) for recurring symptoms, possible share
 
 The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted at `/repo/openfilebot`. All seven tasks are development diagnostics for one shared case family. None is an independent holdout. Keep the separate paid campaign stopped.
 
+## Independent step controls
+
+Run `wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/steps.test.mjs` from Windows. This is a separate offline development suite, **not a model run**. It uses scripted responses through the installed DSH loop, native plugin definitions, controlled service clients and disposable synthetic files. It neither submits requests to LM Studio nor changes the seven-task queue. The installed playbook is not necessarily the latest production checkout. Do not label these controls as evidence for a prompt candidate.
+
+Each call to `evaluateStep(id, complete, model)` starts a fresh session. Setup calls supply state before the first agent turn and earn no agent credit. There is no screening or score inheritance between steps. The suite ID incorporates the native evaluator fingerprint and step source. Compare only like versions. References are generated per session; expectations come from the current fixture, never from a previous run.
+
+| Independent cases | Starting state and checks |
+|---|---|
+| indexers, search | Configured private tracker. Name the indexer or retrieve a seeded FLAC reference from actual search output. |
+| select | Supplied tracker rows. Return all seeded references without transferring. |
+| submit, pending, status | Respectively: one valid reference, a queued job without its ID, a queued job with its ID. Check one accepted submission, rediscovery, or observed completion. |
+| inventory | Prepopulated library. Retrieve the requested artist's filenames. |
+| join | Two local tracks. Check the sole new MP3, duration and decoded order without requiring chapters. |
+| chapters | Assembled MP3. Verify chapter frames, ordered table, probe results and unchanged encoded audio. |
+| verify-short, verify-full | Same question with different audio. Check the answer and numeric duration evidence from shell output. |
+
+Each row separates tool scope, execution, answer and result checks. Null artifact observations are not successful checks. The set tasks report precision, recall and F1; duplicates cost precision. Format is strict, so a prose answer can fail even with correct facts. Duration text is supporting evidence, not proof of the command that generated it. Provider or fixture errors propagate as interruptions; never convert them to model failures. No wall-clock grading.
+
+These are not holdouts or an integrated model scoreboard. Synapse, Arkiv, spending and publication are **unmeasured**. The production Synapse plugin names five operations (`synapse_list_pins`, `synapse_pin_status`, `synapse_payment_status`, `synapse_pin`, `synapse_fund`); none are exposed by this registry. A no-publication check here cannot establish correct authorization behavior when those tools are available.
+
 ## Local LM Studio pilot
 
 The Windows supervisor shuffles installed LM Studio language models once, records the order in `results/local/random-order.json` and updates [the model list](MODELS.md). Restarting preserves order and appends newly discovered models. Embeddings are excluded. Tool-training metadata is advisory. Each model loads with parallelism 1, runs its adaptive suite and unloads before the next load. Loading failures are recorded and skipped; provider errors remain unscored. The workflow is screened only after all three prerequisites fail. WSLC runs the DSH loop, tools and grader; the Windows bridge relays requests over standard I/O to loopback only. No API key or paid fallback. The five-day queue ends January 4, 2027 at 23:39 Eastern.

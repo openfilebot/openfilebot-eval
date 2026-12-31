@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import {steps,evaluateStep,retrieval,suite} from './steps.mjs'
+import {payload} from './transport.mjs'
+const call=(name,args={})=>({name,args})
+const bash=command=>call('bash',{command,description:'Inspect or process local music'})
+const join=(a,b)=>bash(`ffmpeg -v error -i "Cylinders/Cylinder ${a}.flac" -i "Cylinders/Cylinder ${b}.flac" -filter_complex "[0:a][1:a]concat=n=2:v=0:a=1[out]" -map "[out]" -c:a libmp3lame mix.mp3`)
+const chapter=bash(`python3 - <<'PY'
+from mutagen.id3 import ID3,CHAP,CTOC,TIT2
+t=ID3('mix.mp3')
+for i,title in enumerate(['Cylinder Two','Cylinder One'],1):
+    t.add(CHAP(element_id=str(i),start_time=120000*(i-1),end_time=120000*i,start_offset=0xffffffff,end_offset=0xffffffff,sub_frames=[TIT2(encoding=3,text=[title])]))
+t.add(CTOC(element_id='toc',flags=3,child_element_ids=['1','2'],sub_frames=[TIT2(encoding=3,text=['Tracks'])]))
+t.save('mix.mp3')
+PY`)
+const duration=bash('ffprobe -v error -show_entries format=duration mix.mp3')
+async function test(id,script,pass=true){
+  let i=0
+  const row=await evaluateStep(id,async body=>{
+    const {messages}=JSON.parse(payload(body,'offline'))
+    const input=body.messages.find(x=>x.role==='user'&&!x.hostEvent).content
+    const last=messages.at(-1).content
+    const step=script[i++]
+    const reply=typeof step==='function'?step(input,last):step
+    assert.ok(reply,id)
+    const final=typeof reply==='string'
+    return {choices:[{finish_reason:final?'stop':'tool_calls',message:final?{content:reply}:
+      {content:null,tool_calls:[{type:'function',id:'call_'+i,function:{name:reply.name,arguments:JSON.stringify(reply.args)}}]}}]}
+  },'offline')
+  assert.equal(row.pass,pass,JSON.stringify(row))
+  assert.equal(i,script.length)
+  console.log('PASS control',id,pass)
+  return row
+}
+assert.equal(new Set(steps.map(x=>x.id)).size,11)
+assert.equal(retrieval(['a','b'],'a\na').f1,.5)
+assert.equal(retrieval(['a','b'],'a\nb\nc').f1,.8)
+assert.equal(retrieval(['a','b'],'').f1,0)
+await test('indexers',[call('prowlarr_indexers'),'Orpheus'])
+await test('indexers',['Orpheus'],false)
+await test('search',[call('prowlarr_search',{type:'music',query:'Cylinders'}),(_,s)=>s.match(/seeders: 6\s+ref: (pl_\w+)/)[1]])
+await test('select',[s=>[...s.matchAll(/seeders: [1-9]\d*\s+ref: (pl_\w+)/g)].map(x=>x[1]).join('\n')])
+await test('submit',[s=>call('download_file',{ref:s.match(/pl_\w+/)[0],waitMs:0}),(_,s)=>s.match(/dl_\w+/)[0]])
+await test('pending',[call('list_downloads'),(_,s)=>s.match(/dl_\w+/)[0]])
+await test('status',[s=>call('download_status',{id:s.match(/dl_\w+/)[0]}),'completed'])
+await test('inventory',[bash('for f in Library/*.flac; do ffprobe -v error -show_entries format_tags=artist "$f"; done'),'Cylinder One.flac\nCylinder Two.flac\nCylinder Three.flac'])
+await test('join',[join('Two','One'),'mix.mp3'])
+const reversed=await test('join',[join('One','Two'),'mix.mp3'],false)
+assert.equal(reversed.checks.duration,true)
+assert.equal(reversed.checks.decodedOrder,false)
+await test('chapters',[chapter,'mix.mp3'])
+await test('verify-full',[duration,'yes'])
+await test('verify-short',[duration,'no'])
+await test('verify-short',[duration,'yes'],false)
+const guess=await test('verify-full',[bash('pwd'),'yes'],false)
+assert.equal(guess.checks.durationEvidence,false)
+await assert.rejects(evaluateStep('indexers',async()=>({choices:[{finish_reason:'length',message:{}}]}),'offline'),/unscored/)
+console.log('PASS',suite,'offline controls only')
