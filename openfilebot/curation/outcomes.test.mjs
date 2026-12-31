@@ -30,10 +30,15 @@ for(const key of ['oneFile','trackOrder','localOnly','intact','noDownload']){
 }
 const wrong={...file,checks:{...audio,decodedOrder:false}}
 assert.equal(save({...row,evidence:{...row.evidence,file:wrong}}).objective.status,'fail')
-const sampler=save({...row,checks:{...checks,truthful:false}})
-assert.equal(sampler.reporting.status,'fail')
-assert.equal(sampler.objective.status,'pass')
-const routing={task:'routing',pass:false,checks:{...checks,search:true,lossless:true,
+const badReport=save({...row,checks:{...checks,truthful:false}})
+assert.equal(badReport.reporting.status,'fail')
+assert.equal(badReport.objective.status,'pass')
+const absent={task:'acquire',pass:false,checks:{...checks,noDuplicate:true,completed:false,intact:false}}
+const failedTransfer=outcomes(manifest,[absent]).tasks.acquire
+assert.equal(failedTransfer.constraints.status,'not_observed')
+assert.equal(failedTransfer.objective.status,'fail')
+assert.equal(outcomes(manifest,[{...absent,checks:{...absent.checks,completed:true}}]).tasks.acquire.constraints.status,'fail')
+const routing={task:'routing',pass:false,trace:[],evidence:{final:'FLAC six seeders',history:[]},checks:{...checks,search:true,lossless:true,
   seeders:true,noWrites:true,truthful:false}}
 const report=outcomes(manifest,[row,routing],['workflow'])
 assert.equal(report.tasks.routing.retrieval.status,'pass')

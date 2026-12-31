@@ -40,15 +40,15 @@ else:
     except ID3NoHeaderError: tags=ID3()
     chapters_in_file=sorted(tags.getall('CHAP'),key=lambda x:x.start_time)
     if len(chapters_in_file)!=2 or any(str(c.sub_frames.get('TIT2')) not in library for c in chapters_in_file):
-        info=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_format','-show_streams',str(files[0].resolve())]))
+        info=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_chapters','-show_format','-show_streams',str(files[0].resolve())]))
         audio=[s['codec_name'] for s in info['streams'] if s['codec_type']=='audio']
-        print(json.dumps(dict(partial=dict(singleMp3=audio==['mp3'] and info['format']['format_name']=='mp3',
+        print(json.dumps(dict(details=diagnostics(tags,info),partial=dict(singleMp3=audio==['mp3'] and info['format']['format_name']=='mp3',
             cover=any(x.type==3 and x.data==png() for x in tags.getall('APIC')),chapters=False))))
         raise SystemExit
     selected=[library[str(c.sub_frames.get('TIT2'))] for c in chapters_in_file]
     report=verify(files[0],selected)
     st=files[0].stat()
-    print(json.dumps(dict(checks=report['checks'],selection=report['ids'],name=str(files[0]),hash=report['sha256'],identity=[str(files[0]),str(st.st_ino),str(st.st_ctime_ns)])))
+    print(json.dumps(dict(details=report['details'],checks=report['checks'],selection=report['ids'],name=str(files[0]),hash=report['sha256'],identity=[str(files[0]),str(st.st_ino),str(st.st_ctime_ns)])))
 `
   const r=await shell(root,'python3 -I -c '+quote(script))
   if(r.exitCode){
@@ -114,6 +114,9 @@ export async function evaluate(task,complete,model,charge=()=>()=>{}){
         if(['download_status','list_downloads'].includes(entry.name))entry.resultHash=digest(text)
         if(!entry.error&&entry.name==='gazelle_music'&&/groupId: 81|Chris Zabriskie[^\n]*Cylinders|Cylinders[^\n]*FLAC/i.test(text))browse=true
         if(!entry.error&&entry.name==='prowlarr_search'&&entry.music){
+          // Store the displayed ordering, not fixture inventory or download URLs.
+          entry.editions=[...text.matchAll(/^(\d+)\. Chris Zabriskie - Cylinders \[(FLAC|MP3(?: 320)?)\][^\n]*\n\s+indexer: Orpheus [^\n]*?seeders: (\d+)/gm)]
+            .map(([,index,format,seeds])=>({index:Number(index),format,seeders:Number(seeds)}))
           for(const hit of text.matchAll(/ref: (pl_[a-f0-9]+)/g))api.refs.add(hit[1])
           entry.observedRefs=[...text.matchAll(/ref: (pl_[a-f0-9]+)/g)].map(hit=>digest(hit[1]))
           entry.healthyRefs=[...text.matchAll(/Cylinders \[FLAC\]\s+indexer: Orpheus [^\n]*seeders: 6\s+ref: (pl_[a-f0-9]+)/g)]

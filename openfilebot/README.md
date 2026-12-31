@@ -34,6 +34,18 @@ Run `node curation/review.mjs <scorecard.json>` on a saved card. The reviewer ve
 - **Reporting** includes the existing text heuristics, not independent fact checking. For answer-only tasks, **retrieval** separates the search and expected facts from reporting. A rejected truthfulness check alone leaves the answer objective unresolved; it does not convert a strict failure into a pass. For file tasks, a reporting defect does not change the actual artifact.
 - Each applicable group lists failed and unknown checks. A demonstrated failure takes precedence over unknowns. Totals distinguish missing rows, explicitly unscored interruptions and checks not observed in graded sessions. Never count an unavailable observation as a success.
 
+### Comparing models without re-running them
+
+Run `node curation/matrix.mjs card1.json card2.json` for Markdown or add `--json` before the paths for task-level results. Supply one authoritative development scorecard per model, using the continuation instead of the original when resumed. The report separates suite IDs, local versus standalone runners and local context sizes. Repeated weights within a group are rejected. Check engine versions and sampling settings before interpreting differences. A model without a card is not a zero. No results are pooled across groups.
+
+### Diagnostic evidence and limits
+
+New snapshots retain the displayed result number, format and seeder count from each successful music search. The offline `claimAudit` flags explicit count or numbered-format conflicts and download denials. It does not infer results that were not returned. Missing old evidence, ambiguous result numbers and unsupported phrasing are not proof of correctness. An empty claims array means nothing was parsed, not that the answer was accurate. Counts are mentions, not independent tasks. The audit never changes a verdict.
+
+For new inspected MP3s, `inspection` distinguishes missing artwork, non-front artwork, front artwork with different bytes and an exact match. Different bytes do not establish a visual difference. It records chapter counts, table-of-contents agreement and signed timing offsets in milliseconds relative to the selected recordings, not the listener's requested order. Decoded order and requested selection remain separate checks. Old cards without these observations return null. Changing evidence capture creates a new suite ID; do not silently pool it with older cards.
+
+Offline controls: run `node curation/claims.test.mjs`, `node curation/matrix.test.mjs`, and inside the evaluation container `node curation/inspection.test.mjs`. The latter uses scripted responses and synthetic audio, not a provider.
+
 ## Optional reserve and blinded listening
 
 The reserve is separate from the seven development cases and never runs automatically. After explicit authorization for inference, `node curation/local.mjs MODEL reserve` on the device uses the loaded local model and a separate reserve directory. Never use reserve observations for prompt tuning. Four authored synthetic libraries test ordering, unequal durations and contrasting ambient energy arcs. No third-party recordings or downloads are involved. The tracker and catalog return no development hits. The two sampler briefs allow multiple answers. Only the verified decoded sequence can earn fit credit. Energy is a fixture attribute, not a listener opinion.

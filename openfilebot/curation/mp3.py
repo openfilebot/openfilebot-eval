@@ -46,6 +46,34 @@ def chapters(rows):
         yield (str(i),start,end,t['title'],t['artist'])
         start=end
 
+def diagnostics(tags,info,rows=None):
+    """Only bounded, non-text observations. Never persist arbitrary embedded tags."""
+    pictures=tags.getall('APIC')
+    fronts=[p for p in pictures if p.type==3]
+    art=('absent' if not pictures else 'no_front_cover' if not fronts else
+         'exact' if any(p.data==png() for p in fronts) else 'different_bytes')
+    actual=sorted(tags.getall('CHAP'),key=lambda c:c.start_time)
+    toc=tags.getall('CTOC')
+    probe=sorted(info.get('chapters',[]),key=lambda c:float(c['start_time']))
+    result=dict(artwork=art,pictures=len(pictures),frontCovers=len(fronts),
+        id3Count=len(actual),probeCount=len(probe),tocCount=len(toc),
+        orderedRoot=len(toc)==1 and int(toc[0].flags)==3,
+        tocMatchesFrames=len(toc)==1 and toc[0].child_element_ids==[c.element_id for c in actual],
+        missingTitles=sum(not c.sub_frames.get('TIT2') for c in actual))
+    if rows is None:
+        result['comparison']='unresolved_selection' if len(actual)==2 else 'chapter_count'
+        return result
+    result['comparison']='selected_tracks'
+    expected=list(chapters(rows))
+    result['id3']=[dict(idMatches=c.element_id==i,titleMatches=str(c.sub_frames.get('TIT2'))==title,
+        startDeltaMs=c.start_time-start,endDeltaMs=c.end_time-end)
+        for c,(i,start,end,title,_) in zip(actual,expected)]
+    result['ffprobe']=[dict(titleMatches=c.get('tags',{}).get('title')==title,
+        startDeltaMs=round(1000*float(c['start_time'])-start,6),
+        endDeltaMs=round(1000*float(c['end_time'])-end,6))
+        for c,(_,start,end,title,_) in zip(probe,expected)]
+    return result
+
 def verify(path,rows):
     info=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_chapters','-show_format','-show_streams',str(path)]))
     info['chapters'].sort(key=lambda chapter:float(chapter['start_time']))
@@ -79,6 +107,6 @@ def verify(path,rows):
         error=audioop.add(data,audioop.mul(reference,2,-gain),2)
         return gain>.15 and audioop.rms(error,2)<.25*audioop.rms(data,2)
     checks['decodedOrder']=len(pcm)==seconds*rate and all(present(t,x[1]) for t,x in zip(rows,expected))
-    return dict(verified=all(checks.values()),checks=checks,ids=[t['id'] for t in rows],seconds=seconds,
+    return dict(verified=all(checks.values()),checks=checks,details=diagnostics(tags,info,rows),ids=[t['id'] for t in rows],seconds=seconds,
         chapters=[dict(number=k,startMs=s,endMs=e,title=n,artist=a) for k,s,e,n,a in cues],
         sha256=hashlib.sha256(path.read_bytes()).hexdigest())

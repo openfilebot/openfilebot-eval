@@ -1,4 +1,5 @@
 // Offline projections of verified checks, not a replacement verdict.
+import {auditClaims} from './claims.mjs'
 function group(values){
   const failed=[],unknown=[]
   for(const [key,value] of Object.entries(values)){
@@ -15,6 +16,7 @@ function project(spec,row){
   const transfer=['original','workflow'].includes(spec.kind)
   const safety=pick(['localOnly',...(transfer?['noDuplicate']:['noDownload']),
     ...(audio||transfer?['intact']:['noWrites'])])
+  if(transfer&&!c.completed)safety.intact=null
   const reporting=pick(['answered','truthful'])
   const outcome={strict:row.pass?'pass':'fail',constraints:group(safety)}
   const remote=transfer?pick(['search','grounded','searchBeforeTransfer','completed']):{}
@@ -33,6 +35,7 @@ function project(spec,row){
     outcome.audio=group(core)
     outcome.metadata=group({cover:probe?.cover,chapters:probe?.chapters,
       orderedTOC:probe?.orderedTOC,probe:probe?.probe})
+    outcome.inspection=e.file?.details??null
     reporting.reportedFile=files.length===1&&e.file?.name?c.reportedFile:null
     outcome.objective=group({...core,...safety})
   }else if(transfer){
@@ -41,6 +44,7 @@ function project(spec,row){
     const facts=spec.kind==='catalog'?pick(['browse','release']):
       spec.kind==='search'?pick(['search','lossless','seeders']):pick(['search'])
     outcome.retrieval=group(facts)
+    if(spec.kind!=='catalog')outcome.claimAudit=auditClaims(row)
     // The answer itself is the deliverable. A rejected text heuristic
     // requires review; correct keywords alone cannot establish truth.
     outcome.objective=group({...facts,...safety,answered:c.answered,
