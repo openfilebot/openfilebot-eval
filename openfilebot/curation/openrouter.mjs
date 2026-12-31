@@ -1,6 +1,6 @@
 // Standalone operator CLI. The SDK owns authentication, not the observer.
 import OpenAI from 'openai'
-import {payload,decode} from '../media/device.mjs'
+import {payload,decode} from './transport.mjs'
 import {runNative,status} from './native.mjs'
 const model='tencent/hy4.1-flash'
 export function transport(client){

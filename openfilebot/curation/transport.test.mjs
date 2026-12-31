@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
-import {payload,decode,pilotOptions} from './device.mjs'
-assert.deepEqual(pilotOptions([]),{mode:'adaptive'})
-assert.equal(pilotOptions(['--exhaustive']).mode,'exhaustive')
-assert.equal(pilotOptions(['--ladder=curate']).ladderKey,'curate')
-assert.throws(()=>pilotOptions(['--adaptive','--segments']))
-assert.throws(()=>pilotOptions(['--bad']))
+import {payload,decode} from './transport.mjs'
+import {reserve} from './runtime.mjs'
+const ledger={used:36,outputUsed:2304}
+const settle=reserve(ledger,()=>{})
+settle({completion_tokens:20000})
+assert.deepEqual(ledger,{used:37,outputUsed:22304,missingUsage:0})
+assert.throws(()=>settle({completion_tokens:1}))
+reserve(ledger,()=>{})(undefined)
+assert.equal(ledger.missingUsage,1)
 assert.throws(()=>decode('{"error":{"code":"unsupported_tools"}}400'),{code:'UNSUPPORTED_TOOLS'})
 assert.throws(()=>decode('{"error":{"code":"unsupported_tools"}}429'),/HTTP 429/)
 const body={model:'tencent/hy4.1-flash',stream:false,messages:[{role:'user',content:'fixture'}]}
@@ -16,4 +19,4 @@ assert.throws(()=>decode('invalid200'),/Invalid response/)
 const result=decode(JSON.stringify({choices:[{message:{content:'fixture',reasoning:'excluded'}}]})+'200')
 assert.equal(result.choices[0].message.content,'fixture')
 assert(!JSON.stringify(result).includes('excluded'))
-console.log('PASS: device-only request pinning, response filtering and HTTP failures')
+console.log('PASS: request pinning, accounting, response filtering and HTTP failures')

@@ -1,4 +1,5 @@
 results/
 *.log
 STOP
+CAMPAIGN_STOP
 *.tmp

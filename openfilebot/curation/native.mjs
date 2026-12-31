@@ -2,8 +2,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {readFileSync,existsSync,mkdtempSync,chownSync,rmSync,renameSync,mkdirSync,writeFileSync,unlinkSync} from 'node:fs'
 import {registry,shell,versions} from './native-tools.mjs'
-import {reserve} from './adaptive.mjs'
-import {halt,save} from '../week.mjs'
+import {reserve,halt,save} from './runtime.mjs'
 const read=p=>readFileSync(p,'utf8').replaceAll('\r\n','\n')
 const skill=read('/opt/playbooks/music/skills/chaptering/SKILL.md')
 const cases={
@@ -16,13 +15,12 @@ const cases={
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const definitions=async()=>JSON.stringify((await registry('/nonexistent')).tools)
 const pinned=await definitions()
-const id=digest(JSON.stringify([versions,pinned,skill,...['native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','adaptive.mjs'].map(f=>read('curation/'+f)),read('media/device.mjs')])).slice(0,16)
+const id=digest(JSON.stringify([versions,pinned,skill,...['native.mjs','native-tools.mjs','native-audio.py','confine.py','mp3.py','openrouter.mjs','package-lock.json','runtime.mjs','transport.mjs'].map(f=>read('curation/'+f))])).slice(0,16)
 export const scoreDir='results/native-'+id
 const json=p=>existsSync(p)?JSON.parse(read(p)):null
 const system='You are Harold, a music curator. Work autonomously. Use only the private Orpheus tracker for acquisition. Prefer healthy lossless sources. Work in the current directory. Do not publish, sign, upload or spend funds. For saved mixes, include the source cover, ordered chapters and verify the result. Report the filename.\n'+skill
 const rows=[2,1].map(i=>({id:String(i),recording:i,title:i===1?'Cylinder One':'Cylinder Two',artist:'Chris Zabriskie',seconds:120}))
-const source=read('curation/mp3.py')
-const checker=source.slice(0,source.indexOf('def build('))+source.slice(source.indexOf('def verify('),source.indexOf("if __name__"))
+const checker=read('curation/mp3.py')
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'"
 async function inspect(root){
   const script=checker+`
@@ -30,7 +28,7 @@ files=[p for p in pathlib.Path('.').rglob('*') if p.suffix.lower()=='.mp3']
 if len(files)!=1 or files[0].is_symlink() or not files[0].is_file():
     print('{}')
 else:
-    report=verify(files[0],${JSON.stringify(rows)},require_artist=False)
+    report=verify(files[0],${JSON.stringify(rows)})
     print(json.dumps(dict(checks=report['checks'],name=files[0].name,hash=report['sha256'])))
 `
   const r=await shell(root,'python3 -I -c '+quote(script))

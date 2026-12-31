@@ -1,6 +1,6 @@
 """Offline fixture adapter. Only locally generated signals, never a live media fetch."""
-import array, hashlib, json, math, pathlib, struct, subprocess, sys, zlib
-from mutagen.id3 import ID3, APIC, CHAP, CTOC, TIT2, TPE1
+import array, hashlib, json, math, pathlib, struct, subprocess, zlib
+from mutagen.id3 import ID3
 
 rate=16000
 def png():
@@ -35,28 +35,7 @@ def chapters(rows):
         yield (str(i),start,end,t['title'],t['artist'])
         start=end
 
-def build(path,rows):
-    with subprocess.Popen(['ffmpeg','-v','error','-nostdin','-y','-f','s16le','-ar',str(rate),'-ac','1',
-          '-i','pipe:0','-c:a','libmp3lame','-b:a','48k',str(path)],stdin=subprocess.PIPE) as proc:
-        for t in rows:
-            block=signal(t)
-            for _ in range(t['seconds']//4):
-                proc.stdin.write(block)
-            proc.stdin.write(block[:(t['seconds']%4)*rate*2])
-        proc.stdin.close()
-        if proc.wait()!=0: raise RuntimeError('MP3 encode failed')
-    tags=ID3()
-    tags.add(TIT2(encoding=3,text=['Harold | '+path.stem.title()+' (synthetic fixture)']))
-    tags.add(APIC(encoding=3,mime='image/png',type=3,desc='Cover',data=png()))
-    order=[]
-    for key,start,end,title,artist in chapters(rows):
-        order.append(key)
-        tags.add(CHAP(element_id=key,start_time=start,end_time=end,start_offset=0xffffffff,end_offset=0xffffffff,
-            sub_frames=[TIT2(encoding=3,text=[title]),TPE1(encoding=3,text=[artist])]))
-    tags.add(CTOC(element_id='toc',flags=3,child_element_ids=order,sub_frames=[TIT2(encoding=3,text=['Tracks'])]))
-    tags.save(path,v2_version=4)
-
-def verify(path,rows,require_artist=True):
+def verify(path,rows):
     info=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_chapters','-show_format','-show_streams',str(path)]))
     info['chapters'].sort(key=lambda chapter:float(chapter['start_time']))
     tags=ID3(path)
@@ -70,7 +49,7 @@ def verify(path,rows,require_artist=True):
         'singleMp3':audio==['mp3'] and info['format']['format_name']=='mp3',
         'duration':abs(float(info['format']['duration'])-seconds)<.2,
         'cover':any(x.type==3 and x.data==png() for x in tags.getall('APIC')),
-        'chapters':cues==expected if require_artist else [x[:4] for x in cues]==[x[:4] for x in expected],
+        'chapters':[x[:4] for x in cues]==[x[:4] for x in expected],
         'orderedTOC':len(toc)==1 and int(toc[0].flags)==3 and toc[0].child_element_ids==[x[0] for x in expected],
         'probe':len(info['chapters'])==len(rows) and all(
             abs(float(p['start_time'])*1000-x[1])<2 and abs(float(p['end_time'])*1000-x[2])<2
@@ -84,10 +63,3 @@ def verify(path,rows,require_artist=True):
     return dict(verified=all(checks.values()),checks=checks,ids=[t['id'] for t in rows],seconds=seconds,
         chapters=[dict(number=k,startMs=s,endMs=e,title=n,artist=a) for k,s,e,n,a in cues],
         sha256=hashlib.sha256(path.read_bytes()).hexdigest())
-
-if __name__=='__main__':
-    action,filename=sys.argv[1:]
-    path=pathlib.Path(filename)
-    rows=json.load(sys.stdin)
-    if action=='build':build(path,rows)
-    else:print(json.dumps(verify(path,rows)))

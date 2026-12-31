@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {evaluate,setup,runNative,status} from './native.mjs'
 import {shell} from './native-tools.mjs'
-import {payload} from '../media/device.mjs'
+import {payload} from './transport.mjs'
 const model='tencent/hy4.1-flash'
 const allowed=['gazelle_music','prowlarr_search','download_file','download_status','bash']
 const tool=(name,args)=>({choices:[{finish_reason:'tool_calls',message:{content:null,tool_calls:[

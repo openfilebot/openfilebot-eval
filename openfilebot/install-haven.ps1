@@ -7,7 +7,7 @@ foreach ($f in 'results/api.lock','results/api-requests.json') {
 }
 $archive = "ofb-" + [guid]::NewGuid() + ".tar"
 try {
-  $files = @(git ls-files -- curation media week.mjs)
+  $files = @(git ls-files -- curation)
   $files = $files | Sort-Object -Unique
   Check
   tar.exe -cf $archive @files
@@ -23,6 +23,8 @@ try {
   wslc exec -w $dest haven-mausbot rm $archive
   Check
   wslc exec -w "$dest/curation" haven-mausbot npm ci --ignore-scripts --no-audit --no-fund
+  Check
+  wslc exec -w $dest haven-mausbot node curation/transport.test.mjs
   Check
   wslc exec -w $dest haven-mausbot node curation/native.test.mjs
   Check
