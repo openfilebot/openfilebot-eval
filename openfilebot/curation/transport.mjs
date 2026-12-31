@@ -1,6 +1,6 @@
 const model='tencent/hy4.1-flash'
-export function payload(body){
-  if(body.model!==model||body.stream!==false||
+export function payload(body,expected=model){
+  if(body.model!==expected||body.stream!==false||
      body.messages.filter(m=>m.role==='user'&&!m.hostEvent).length!==1)throw Error('Unexpected pilot settings')
   const {tools,temperature,seed,stream}=body
   const seen=new Set()
@@ -11,7 +11,7 @@ export function payload(body){
     seen.add(hostEvent)
     return m
   })
-  return JSON.stringify({model,messages,tools,temperature,seed,stream})
+  return JSON.stringify({model:expected,messages,tools,temperature,seed,stream})
 }
 export function decode(raw){
   const status=Number(raw.slice(-3))

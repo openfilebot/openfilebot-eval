@@ -1,20 +1,30 @@
 # OpenFileBot music evaluation
 
-The Harold pilot targets a `haven-mausbot` WSLC image with the updated ACP media policy and standalone downloader. The installer checks for the policy before copying files. Keep the campaign stopped. All seven tasks are development diagnostics for one shared case family. None is an independent holdout.
+The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted at `/repo/openfilebot`. All seven tasks are development diagnostics for one shared case family. None is an independent holdout. Keep the separate paid campaign stopped.
+
+## Local LM Studio pilot
+
+The Windows supervisor loads one small model at a time on LM Studio's loopback-only server. WSLC runs the DSH loop, tools and grader; the Windows bridge only relays requests over standard I/O to the local endpoint. No API key or paid fallback. The first pass attempts routing on all eight selected models; the adaptive pass resumes saved tasks, screens the workflow only after all three prerequisites fail, and leaves provider errors unscored. The five-day queue ends January 4, 2027 at 23:39 Eastern.
+
+From this directory, use `Get-Content results/local/queue.json` to check progress. The supervisor log, per-turn records, per-case evidence and scorecards live under ignored `results/local/`. A partial scorecard is not a model ranking. Preserve earlier evidence when changing the evaluator or model files.
+
+- Stop local work with `New-Item -ItemType File LOCAL_STOP`. The separate `CAMPAIGN_STOP` stays in place for OpenRouter.
+- To resume after an authorized local stop, first verify the previous supervisor has exited and the local stop marker has been cleared. Start LM Studio if needed with `lms server start --bind 127.0.0.1 --port 1234`, then use `node curation/local-queue.mjs`. Do not launch a second supervisor.
 
 ## Offline checks
 
 From this directory in Windows PowerShell:
 
 ```powershell
-.\install-haven.ps1
-wslc exec -w /data/openfilebot-eval haven-mausbot node curation/observe.mjs
+wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/transport.test.mjs
+wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/reliability.test.mjs
+wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/native.test.mjs
 ```
 
-The installer deploys tracked curation sources, installs the locked SDK dependency and runs transport, statistical and scripted DSH controls. It never clears `CAMPAIGN_STOP` or starts inference. The observer reads local state. The optional native download regression runs against the installed plugin registry:
+These commands do not start inference. The old `install-haven.ps1` targets a separate deployment and is not required for this mounted checkout. The optional native download regression runs against the installed plugin registry:
 
 ```powershell
-Get-Content -Raw curation/cc-native.test.mjs | wslc exec -i -w /opt/stack/dsh-tool-gazelle haven-mausbot node --input-type=module -
+Get-Content -Raw curation/cc-native.test.mjs | wslc exec -i -w /opt/stack/dsh-tool-gazelle openfilebot-eval-dev node --input-type=module -
 ```
 
 ## Changing and reviewing cases

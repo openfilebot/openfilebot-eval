@@ -13,6 +13,8 @@ assert.throws(()=>decode('{"error":{"code":"unsupported_tools"}}429'),/HTTP 429/
 const body={model:'tencent/hy4.1-flash',stream:false,messages:[{role:'user',content:'fixture'}]}
 assert.deepEqual(JSON.parse(payload({...body,gold:'excluded',max_tokens:384,max_completion_tokens:12,reasoning:{enabled:false}})),{...body})
 assert.throws(()=>payload({...body,model:'other'}))
+assert.equal(JSON.parse(payload({...body,model:'unimerge'},'unimerge')).model,'unimerge')
+assert.throws(()=>payload(body,'unimerge'))
 assert.throws(()=>payload({...body,messages:[...body.messages,...body.messages]}))
 const reminder={role:'user',hostEvent:'catalog',content:'<available_skills></available_skills>'}
 assert.throws(()=>payload({...body,messages:[...body.messages,reminder,reminder]}))
