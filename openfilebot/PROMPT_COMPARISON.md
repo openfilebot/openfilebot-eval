@@ -24,6 +24,16 @@ cases selected after failures, not independent tests of generalization.
 
 ## Launch gates
 
+From Windows run `node curation/prompt-snapshot.test.mjs`. This extracts
+only the required Git blobs into ignored `results/local/candidate-b`,
+refuses mismatched existing files, and checks both suites in WSLC without
+inference. Evaluator `6e8ff60597c64833775b1baf4a08769df5fe8a6d` reproduces
+A with installed music and `5551ead45ef763aa` with B. The current checkout
+is not the historical evaluator. Use the candidate directory as the Linux
+worker cwd and preload `/repo/openfilebot/curation/prompt-guard.mjs` via
+Node's `--import`. A passing preflight alone does not isolate the Windows
+queue, storage, or checkpoint handling.
+
 - Reconstruct A offline and verify its suite ID. Pin the same runner, tools,
   grading code, fixtures, screening, context and sampling for B. Record both
   identities; do not bypass the reviewer's cross-suite rejection.
