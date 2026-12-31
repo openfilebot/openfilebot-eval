@@ -71,3 +71,6 @@ The nested `evidence` entries compare transfer constraints and individual
 MP3 observations, not additional task verdicts. Only a single MP3 can supply
 probe evidence. A partial probe can confirm artwork without resolving audio
 order; missing fields remain `not_observed`. Totals count strict verdicts only.
+Read `strictFailures` alongside `bothFail`: the failed checks can change.
+An empty list means graded and passed; null means no graded row. These are
+rubric checks, not independent evidence of the cause of failure.

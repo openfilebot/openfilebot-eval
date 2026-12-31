@@ -109,6 +109,8 @@ Matched B, 2026-12-31 Eastern, MiniCPM5 `7a8d05af1f65`, `72690ec140f0`, unavaila
 
 ### G03: Correct catalog facts versus required routing
 
+Matched BugioVision `b4948e7615b9`, routing, 2026-12-31 Eastern. Baseline `eec26ed0e7e7` used Prowlarr and failed only truthfulness when contrasting two FLAC editions. Candidate `72690ec140f0` used Gazelle alone and failed only search. Offline replay of its first call returned artist statistics; its discography call linked the named release to the reported format and seeder count. No download occurred. B used the required tracker on acquisition, so this is not a general inability to invoke it. The strict failure persisted but route compliance regressed. Two models now show release-specific catalog evidence on the same routing scenario, not two independent scenarios.
+
 2026-12-31 Eastern, Sagui weights `5d95a5c324ea`, snapshot `3bd745f68590`, routing. One case, one model. Offline replay of the exact Gazelle query confirmed the reported format and seeder count. The installed media policy directs indexed-release searches to Prowlarr, so keep the strict routing failure. Distinguish this from unsupported reporting or inability to discover any tool. Review whether the diagnostic should credit grounded catalog facts separately from compliance with the required route.
 
 Contrast: Sagui's unavailable task on the same snapshot also used Gazelle alone, but replay returned artist statistics, not a named release or its format. The conclusion matched the fixture and no substitute was downloaded, yet the evidence did not establish a release-specific match. Do not automatically credit all Gazelle calls. Separately check artist-level statistics, release-specific evidence and route compliance.
@@ -138,6 +140,8 @@ Second context exhaustion on 2026-12-31 Eastern: BugioVision weights `b4948e7615
 UniMerge `e9020ce7714f`, snapshot `eec26ed0e7e7`, 2026-12-31 Eastern: save, browse and unavailable ended with provider length on turn one at 16,382, 16,384 and 16,384 total tokens respectively, without structured calls. Workflow stopped at 16,383 on turn two after a structured tracker search. Across the original and continuation snapshots, six length stops span five distinct scenarios and two models with no same-input repeats. The same weights completed curate with five structured calls. Keep these stops unscored: they establish neither a wrong tool choice nor an incorrect availability conclusion.
 
 **Candidate B, separate from initial length stops:** MiniCPM5 `7a8d05af1f65`, snapshot `72690ec140f0`, 2026-12-31 Eastern. Save turn 15 was rejected before generation: 20,842 input tokens versus a 16,384 context. The first turn requested the skill and shell; 14 turns completed before rejection. This is one unscored task, not evidence of an absent MP3, a workspace omission, or a regression. Baseline save was also unscored (turn limit). Do not pool this HTTP rejection with generation-length stops.
+
+The same MiniCPM5 candidate also hit context overflow on workflow turn 30 after a parent-release search, transfer requests and shell operations. Baseline workflow ended at the turn limit. Two B scenarios on one model now have confirmed input overflow; both are unpaired. In contrast, B completed curate in 28 turns. Turn count alone does not establish the cause or whether an artifact was valid.
 
 ## How to update this log
 

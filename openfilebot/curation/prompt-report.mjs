@@ -44,7 +44,9 @@ export function verifyPair(a,b,prefix){
   return manifest.map(({task,kind})=>{
     const from=before.baseline.outcomes.tasks[task].strict,to=after.baseline.outcomes.tasks[task].strict
     const left=evidence(a,task,kind),right=evidence(b,task,kind)
-    return {task,...paired(from,to),evidence:Object.fromEntries(
+    const failures=card=>card.cases.find(row=>row.task===task)?.failed??null
+    const strictFailures={from:failures(a),to:failures(b)}
+    return {task,...paired(from,to),strictFailures,evidence:Object.fromEntries(
       Object.keys(left).map(k=>[k,paired(left[k],right[k])]))}
   })
 }
