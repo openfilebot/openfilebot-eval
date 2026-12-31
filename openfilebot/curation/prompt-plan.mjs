@@ -1,0 +1,43 @@
+import {readFileSync,createReadStream} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {homedir} from 'node:os'
+import {join} from 'node:path'
+import {snapshot,suites,root} from './prompt-snapshot.mjs'
+
+const cohort={minicpm5:'7a8d05af1f65',bugiovision:'b4948e7615b9',blackboxtoolcall:'73520c7037d5',
+  sagui:'5d95a5c324ea',verotoolcall:'afe928ca2881',iteracoder:'c9e950081291'}
+export const version=snapshot.slice(0,12)
+export const records=root+'/records'
+export const end=Date.parse('2027-01-04T23:39:00-05:00')
+export const blocked=(stop,now=Date.now())=>stop||now>=end
+export function planFor(original,saved){
+  const selected=original.filter(p=>Object.hasOwn(cohort,p.key))
+  if(selected.map(p=>p.key).join()!==Object.keys(cohort).join()||
+     selected.some(p=>!['partial','finished'].includes(p.status)))throw Error('Baseline plan mismatch')
+  if(saved){
+    if(saved.length!==selected.length||saved.some((p,i)=>p.key!==selected[i].key||
+      p.snapshot!==snapshot||p.continuation))throw Error('Foreign candidate plan')
+    return saved
+  }
+  return selected.map(({key,tools})=>({key,tools,status:'queued',snapshot}))
+}
+export function baseline(model){
+  if(!Object.hasOwn(cohort,model))throw Error('Not a comparison model')
+  const v=['minicpm5','bugiovision'].includes(model)?'eec26ed0e7e7':'3bd745f68590'
+  const card=JSON.parse(readFileSync('results/local/'+v+'/'+model+'-'+cohort[model]+'/scorecard.json'))
+  if(card.version!==v||card.model!==model||!card.sha256.startsWith(cohort[model])||
+    card.context!==16384||!card.cases.length||card.cases.some(c=>c.suite!==suites.baseline))
+    throw Error('Wrong baseline card')
+  return card
+}
+export async function verifyWeights(model,files){
+  const card=baseline(model)
+  const file=files.find(f=>f.modelKey===model&&f.type==='llm'&&f.format==='gguf')
+  if(!file||file.path!==card.filename)throw Error('Weight file mismatch: '+model)
+  const hash=createHash('sha256')
+  for await(const chunk of createReadStream(join(homedir(),'.lmstudio','models',file.path)))hash.update(chunk)
+  if(hash.digest('hex')!==card.sha256)throw Error('Weights changed: '+model)
+}
+export function checkRow(row){
+  if(row.suite!==suites.candidate||row.sourceSnapshot)throw Error('Foreign candidate checkpoint')
+}

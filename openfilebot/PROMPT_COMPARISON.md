@@ -43,3 +43,14 @@ queue, storage, or checkpoint handling.
 - Use the single queue lock with separate plan, logs, status, model notes
   and result paths. Never inherit A rows into B. Verify stop and deadline
   handling before starting the first sequential candidate.
+
+## Candidate operation
+
+Run the snapshot, prompt-plan and transport tests from the Windows evaluation
+folder. Only the supervisor may launch a candidate:
+`node curation/local-queue.mjs --candidate-b`. It shares
+`results/local/queue.lock` with the original queue. Monitor
+`results/local/candidate-b/records/` for queue.json, queue.log, supervisor.log,
+random-order.json, MODELS.md and the snapshot folder `72690ec140f0`.
+The original queue.json is historical, not candidate status. The worker
+rejects pre-existing model directories; review interruptions before resuming.

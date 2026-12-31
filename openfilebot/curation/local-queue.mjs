@@ -2,18 +2,20 @@
 import {randomInt} from 'node:crypto'
 import {prior} from './continuation.mjs'
 import {readFileSync} from 'node:fs'
-import {spawnSync} from 'node:child_process'
+import {spawnSync,execFileSync} from 'node:child_process'
+import {planFor,verifyWeights,records,blocked} from './prompt-plan.mjs'
 import {existsSync,mkdirSync,writeFileSync,unlinkSync,appendFileSync,openSync,closeSync} from 'node:fs'
 import {save} from './runtime.mjs'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
-const dir='results/local'
-const lock=dir+'/queue.lock'
+const compare=process.argv.includes('--candidate-b')
+if(compare&&process.argv.length!==3)throw Error('Candidate does not support continuation or extra options')
+const dir=compare?records:'results/local'
+const lock='results/local/queue.lock'
 const log=dir+'/queue.log'
-const end=Date.parse('2027-01-04T23:39:00-05:00')
-const stopped=()=>existsSync('LOCAL_STOP')||Date.now()>=end
+const stopped=()=>blocked(existsSync('LOCAL_STOP'))
 const lms=join(homedir(),'.lmstudio','bin','lms.exe')
 const planFile=dir+'/random-order.json'
 const clean=s=>String(s).replace(/[\r\n|]+/g,' ').replace(/C:\\Users\\[^\\]+/ig,'~').replace(/for [^ ]+ exited/g,'exited').slice(-350)
@@ -24,7 +26,7 @@ function publish(plan){
     '| Order | Model | Tool training advertised | Status | Note | Updated (UTC) |',
     '|---:|---|---|---|---|---|']
   plan.forEach((m,i)=>lines.push('| '+[i+1,clean(m.key),m.tools?'Yes':'No',m.status,clean(m.note??''),m.updated??''].join(' | ')+' |'))
-  writeFileSync('MODELS.md',lines.join('\n')+'\n')
+  writeFileSync(compare?dir+'/MODELS.md':'MODELS.md',lines.join('\n')+'\n')
 }
 const state=(status,model,phase)=>{
   const s={status,model,phase,pid:process.pid,updated:new Date().toISOString()}
@@ -37,9 +39,14 @@ writeFileSync(lock,String(process.pid),{flag:'wx'})
 const fd=openSync(log,'a')
 const run=(bin,args)=>spawnSync(bin,args,{windowsHide:true,stdio:['ignore',fd,fd]}).status===0
 try{
-  const plan=existsSync(planFile)?JSON.parse(readFileSync(planFile)):[]
+  const saved=existsSync(planFile)?JSON.parse(readFileSync(planFile)):null
+  const plan=compare?planFor(JSON.parse(readFileSync('results/local/random-order.json')),saved):saved??[]
+  if(compare){
+    if(stopped()||!existsSync('CAMPAIGN_STOP'))throw Error('Campaign flags prevent comparison')
+    execFileSync(process.execPath,['curation/prompt-snapshot.test.mjs'],{stdio:['ignore',fd,fd]})
+  }
   const inventory=await getModels()
-  const fresh=inventory.filter(m=>m.type==='llm'&&!plan.some(p=>p.key===m.key))
+  const fresh=compare?[]:inventory.filter(m=>m.type==='llm'&&!plan.some(p=>p.key===m.key))
   for(let i=fresh.length-1;i>0;i--){
     const j=randomInt(i+1)
     ;[fresh[i],fresh[j]]=[fresh[j],fresh[i]]
@@ -62,12 +69,18 @@ try{
     if(stopped())break
     if(!['queued','loading','running','stopped'].includes(entry.status))continue
     const model=entry.key,key='eval-'+model
+    if(compare){
+      if(entry.status!=='queued')throw Error('Review interrupted candidate before resuming')
+      await verifyWeights(model,JSON.parse(execFileSync(lms,['ls','--json'],{encoding:'utf8'})))
+      if(stopped()||!existsSync('CAMPAIGN_STOP'))break
+    }
     const mark=(status,note=entry.continuation?entry.note:'')=>{
       Object.assign(entry,{status,note,updated:new Date().toISOString()})
       publish(plan)
       state(status,model,'adaptive')
     }
     const active=await loads()
+    if(compare&&active.length)throw Error('Comparison requires idle LM Studio')
     if(active.some(id=>id.startsWith('eval-')&&id!==key))throw Error('Another evaluation model is loaded')
     if(!/^[a-z0-9-]+$/.test(model)){mark('unsupported','Unsupported local identifier');continue}
     mark('loading')
@@ -89,12 +102,15 @@ try{
       }
       if(stopped()){mark('stopped');break}
       mark('running')
-      const result=spawnSync(process.execPath,['curation/local.mjs',model],{windowsHide:true,stdio:['ignore',fd,fd],
+      const result=spawnSync(process.execPath,['curation/local.mjs',model,...(compare?['--candidate-b']:[])],{windowsHide:true,stdio:['ignore',fd,fd],
         env:{...process.env,OFB_CONTINUE:entry.continuation??''}})
       if(stopped())mark('stopped')
       else if(result.status===2)mark('partial',[entry.note,'See scorecard for unscored tasks'].filter(Boolean).join('; '))
       else if(result.status===0)mark('finished')
-      else mark('unscored-error','Worker interrupted or incompatible; see queue.log')
+      else {
+        mark('unscored-error','Worker interrupted or incompatible; see queue.log')
+        if(compare)throw Error('Candidate worker failed')
+      }
     }finally{
       if((await loads()).includes(key))run(lms,['unload',key])
       if((await loads()).includes(key))throw Error('Previous model still loaded; refusing overlap')
