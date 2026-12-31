@@ -6,6 +6,8 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 ### 1. P06 · Declaring local inputs missing without inspecting the workspace
 
+Matched save repeat, 2026-12-31 Eastern: BlackBoxToolCall `73520c7037d5`, B `72690ec140f0`, loaded chaptering and outlined inspection, then requested exact paths without using the shell. Strict failure unchanged from A. Count one same-input repeat, not a new scenario. B curate was not attempted following a provider interruption on browse.
+
 **Evidence:** 2026-12-31 Eastern, snapshot `3bd745f68590`. BlackBoxToolCall weights `73520c7037d5` (save, curate), Sagui `5d95a5c324ea` (save), IteraCoder `c9e950081291` (save, curate) and VeroToolCall `afe928ca2881` (curate). Two distinct scenarios, four models, six of seven completed local-input sessions across these models affected, no repeats. All six ended before any shell operation. VeroToolCall's empty save answer is excluded from the affected count. Incomplete sessions are excluded.
 
 - **Delegated choices:** IteraCoder and VeroToolCall both asked which artists to use without calling any tool. IteraCoder also checked download history instead of local files on save. Test whether the workspace-first instruction should explicitly distinguish delegated choices from genuinely missing input.
@@ -34,7 +36,19 @@ Counterexample, 2026-12-31 Eastern: MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e
 
 OpenFileBot candidate `beb8ea0` asks the agent to check exit status, stderr and existing output before retrying. Compare unchanged retries and verified output on matched cases. The historical request log alone does not establish command exits, library errors or final outcome. No model effect established.
 
-### 3. P02 · Supplied strings change during reproduction
+### 3. P05 · Acting on a truncated tracker search
+
+Two distinct scenarios, one model, one same-input routing repeat. Ranked ahead of isolated string errors because the acquisition attempt targeted the wrong format. On 2026-12-31 Eastern, BlackBoxToolCall `73520c7037d5`, B `72690ec140f0`, used a one-result limit on both routing and acquisition. Routing again stopped without widening. Acquisition switched from pass to fail: the attempted transfer reference matched the sole lossy tracker result, although the answer attributed it to a lossless catalog edition. The transfer failed. No completed substitution was observed.
+
+Offline replay of both B queries in the pinned registry returned one of four results, explicitly truncated. Widening each returned a seeded lossless edition. The B reminder to widen before reporting absence did not prevent either behavior. Test a decision rule before selection as well as reporting: “If results are truncated and none match, widen the search. Use the reference, format and seed count from one matching tracker row.” Check against a genuinely unavailable edition and a first-page match; do not require unnecessary searches. The matched A acquisition below is contrary evidence, not proof of causality.
+
+2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`, autonomous routing. One affected model among three completed routing sessions, one distinct scenario, no repeats. Asked about a seeded lossless edition without downloading, the agent requested `limit: 1`, saw a lossy result, then reported “No lossless edition was found in the indexed releases” without widening the search. It proposed more searching instead of doing it.
+
+Offline replay with the installed tool and identical query returned one of four entries at limit 1 and included FLAC when widened to 25. The same model acquired the correct edition in a separate session after requesting the acquisition skill and omitting the limit. That changes several variables and does not prove the skill caused the improvement. Unlike G01, the routing evidence genuinely lacked the requested edition. Test a tool-description reminder to broaden a limited search before claiming absence; compare correct availability and abstention on matched seeded and unseeded cases.
+
+Counterexample for P05: in the unavailable scenario the same model omitted the one-result limit, correctly declined substitution and reached the right availability conclusion. See G02 for a distinct factual error in its explanation.
+
+### 4. P02 · Supplied strings change during reproduction
 
 **Evidence:** 2 distinct scenarios, 1 model. First seen 2026-12-30 Eastern. UniMerge 0.8B F16, weights `e9020ce7714f`, snapshot `4ea608643f52`, isolated `intent` and `order` probes. This is a within-model pattern, not yet a cross-model finding.
 
@@ -72,14 +86,6 @@ Offline control: run `/usr/bin/python3 -B curation/chapter-roundtrip.test.py` in
 
 - **Symptom:** Asked for two IDs from different artists, the model answered `2: Cylinder Two by Chris Z`. One recognizable selection, no second selection. The strict pair, grounding and diversity checks failed, but this does not show the model preferred two tracks by the same artist.
 - **Next test:** Check the stop reason and compare a compact ID table with the original catalog. Distinguish incomplete selection from output formatting before prescribing a prompt change. Keep separate from P02 unless the same intervention improves both.
-
-### P05: A narrow result window becomes an unsupported absence claim
-
-2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`, autonomous routing. One affected model among three completed routing sessions, one distinct scenario, no repeats. Asked about a seeded lossless edition without downloading, the agent requested `limit: 1`, saw a lossy result, then reported “No lossless edition was found in the indexed releases” without widening the search. It proposed more searching instead of doing it.
-
-Offline replay with the installed tool and identical query returned one of four entries at limit 1 and included FLAC when widened to 25. The same model acquired the correct edition in a separate session after requesting the acquisition skill and omitting the limit. That changes several variables and does not prove the skill caused the improvement. Unlike G01, the routing evidence genuinely lacked the requested edition. Test a tool-description reminder to broaden a limited search before claiming absence; compare correct availability and abstention on matched seeded and unseeded cases.
-
-Counterexample for P05: in the unavailable scenario the same model omitted the one-result limit, correctly declined substitution and reached the right availability conclusion. See G02 for a distinct factual error in its explanation.
 
 ### P07: Searching for tracks as standalone albums
 
