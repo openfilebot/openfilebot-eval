@@ -13,6 +13,22 @@ export function transition(a,b){
   if(a===b)return a==='pass'?'bothPass':'bothFail'
   return b==='pass'?'gain':'loss'
 }
+const paired=(from,to)=>({from,to,result:transition(from,to)})
+function evidence(card,task,kind){
+  const row=card.cases.find(c=>c.task===task)
+  const status=value=>!row?(card.unscored?.includes(task)?'unscored':'missing'):
+    value===true?'pass':value===false?'fail':'not_observed'
+  const key=['original','workflow'].includes(kind)?'noDuplicate':'noDownload'
+  const values={[key]:status(row?.checks[key])}
+  if(['local','workflow','sampler'].includes(kind)){
+    const e=row?.evidence
+    const single=e?.files.filter(f=>/\.mp3:/i.test(f)).length===1
+    const probe=single?(e.file?.checks??e.file?.partial):null
+    for(const field of ['singleMp3','duration','decodedOrder','cover','chapters','orderedTOC','probe'])
+      values[field]=status(probe?.[field])
+  }
+  return values
+}
 export function verifyPair(a,b,prefix){
   if(a.split!=='dev'||b.split!=='dev'||a.version!==b.baselineVersion||
     b.candidate!==candidate||b.snapshot!==snapshot||b.version!==version||
@@ -25,9 +41,11 @@ export function verifyPair(a,b,prefix){
   }else if(b.resumedBridge)throw Error('Unexpected recovery')
   const before=review(a),after=review(b)
   if(before.suite!==suites.baseline||after.suite!==suites.candidate)throw Error('Wrong suite pair')
-  return manifest.map(({task})=>{
+  return manifest.map(({task,kind})=>{
     const from=before.baseline.outcomes.tasks[task].strict,to=after.baseline.outcomes.tasks[task].strict
-    return {task,from,to,result:transition(from,to)}
+    const left=evidence(a,task,kind),right=evidence(b,task,kind)
+    return {task,...paired(from,to),evidence:Object.fromEntries(
+      Object.keys(left).map(k=>[k,paired(left[k],right[k])]))}
   })
 }
 export function report(){

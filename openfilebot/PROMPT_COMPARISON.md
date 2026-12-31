@@ -66,3 +66,8 @@ the pinned pair and replays each card independently. Totals include only
 models with a candidate card; check `withCard` and queue status before
 interpreting them. Unpaired rows show both sides so pending or missing tasks
 remain distinct from unscored interruptions. This is not a ranking.
+
+The nested `evidence` entries compare transfer constraints and individual
+MP3 observations, not additional task verdicts. Only a single MP3 can supply
+probe evidence. A partial probe can confirm artwork without resolving audio
+order; missing fields remain `not_observed`. Totals count strict verdicts only.
