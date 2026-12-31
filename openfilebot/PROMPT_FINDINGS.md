@@ -28,6 +28,8 @@ Two distinct scenarios across two models. Count identical commands within a sess
 
 Matched save repeat, 2026-12-31 Eastern: Sagui `5d95a5c324ea`, B `72690ec140f0`, through turn 30. Unlike A (`3bd745f68590`, P06), B recovered from a guessed absolute path with `pwd` and relative listings. It repeated one unquoted FFmpeg command on turns 7, 9, 12 and 13, and the same directory listing on turns 10–11 and 14–27. Quoting paths on turn 28 was a real change, but turn 29 repeated it. Turn 30 changed the codec and used only one input. This is evidence of inspection and partial recovery, not verified delivery. No extra scenario or model; no strict verdict inferred from intermediate calls.
 
+Save ended **unscored at the 32-turn limit**. Turns 30 and 31 targeted the same output with overwrite enabled, one different input each; turn 32 listed the directory. These were changed commands, not evidence that both tracks were joined. No final answer or verified artifact was available to grade.
+
 **Isolated codec control:** The quoted two-input attempts still selected AAC for MP3 output. In a disposable pinned save fixture with one quoted synthetic input, FFmpeg rejected AAC with exit 1 (MP3 audio stream required); the same test using `libmp3lame` exited 0. This isolates codec compatibility, not whether the model saw that exact error or joined the tracks. Test a short chaptering instruction: “Join the selected tracks in order and encode the joined stream once with an MP3 encoder such as libmp3lame.” Check multi-track order and single-track conversion separately. Repeated listings are not evidence of a codec error.
 
 2026-12-31 Eastern, Sagui weights `5d95a5c324ea`, snapshot `3bd745f68590`, autonomous workflow. The request was an ordered two-track MP3. After requesting chaptering and a download, it repeated the same unquoted FFmpeg command on turns 7–9. It subsequently quoted filenames containing spaces and inspected the directory, evidence of adaptation. However, the single-track conversion from turn 16 recurred unchanged on turns 19–21. These calls do not demonstrate that a combined file was produced. Later concatenation attempts did not yield a final answer before the 32-turn ceiling. The outcome remains unscored; a workspace path under the episode root is not itself a scope violation.
@@ -61,6 +63,12 @@ Counterexample for P05: in the unavailable scenario the same model omitted the o
 - **Candidate instruction, not deployed:** “Copy titles and identifiers exactly as supplied; don't retype them from memory.” Test against unchanged wording on other titles and fresh opaque refs. Compare exact identity separately from ordering. Reject the change if it encourages copying entire catalog lines or degrades tool selection. Never silently correct an acquisition ref.
 
 ## Watchlist
+
+### P10: Multiple FFmpeg inputs are mistaken for a joined stream
+
+2026-12-31 Eastern, Sagui `5d95a5c324ea`, B `72690ec140f0`, curate. One scenario, one model. Unlike A (`3bd745f68590`, P06), B started with local listings instead of catalog searches. It corrected quoting and relative paths, but turns 15 and 17 supplied two inputs with no concatenation, separated by a file listing. These are retries within one session. Both inputs had the same artist despite the listener requesting one track per artist. No delivery verdict inferred from these actions.
+
+**Offline controls:** In the pinned disposable sampler, the attempted `ffprobe -hide_tag` option failed even with a correct path. Reading format tags with `-show_entries format_tags=artist,title` confirmed the artist match. With two synthetic 120-second inputs, both FFmpeg commands exited 0: default stream selection produced 120.096 seconds; explicitly concatenating and mapping the joined audio produced 240.084 seconds. This isolates stream selection from P04's codec issue, not the model's final file. Test chaptering guidance: “Multiple inputs alone do not join tracks. Concatenate the decoded audio, map the joined stream, then compare output duration with the intended total.” Duration alone cannot verify track identity, order or artist diversity.
 
 ### P09: A guessed directory is mistaken for the whole workspace
 
