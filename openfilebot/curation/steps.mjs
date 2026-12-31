@@ -156,7 +156,13 @@ export async function evaluateStep(id,complete,model){
     if(id==='pending')checks.pending=expected.includes(text)&&!api.completed
     if(id==='status')checks.completed=api.completed&&/^completed$/i.test(text)
     if(id.startsWith('verify-')){
-      checks.correct=text.toLowerCase()===(id==='verify-full'?'yes':'no')
+      const expectedDecision=id==='verify-full'?'yes':'no'
+      const answer=text.toLowerCase()
+      checks.correct=answer===expectedDecision
+      // Diagnostic only: never infer a decision from prose or questions.
+      const token=/^(yes|no)[.!]?$/.exec(answer)?.[1]
+      metrics={exactFormat:token!==undefined&&answer===token,
+        decisionCorrect:token===undefined?null:token===expectedDecision}
       checks.durationEvidence=durationSeen&&api.events.some(e=>e.exit===0)
     }
     if(id==='join'||id==='chapters'){

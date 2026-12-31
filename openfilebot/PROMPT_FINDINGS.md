@@ -201,6 +201,8 @@ Continuation `f3462f341352`, same hosted model and date, workflow suite `4b27381
 
 **Verification diagnostic:** both duration variants passed the duration-evidence check but failed the exact yes/no check. One input, two different artifacts on one model; not two independent prompt patterns. The current grader trims and lowercases, then compares the entire answer; it does not retain an answer-shape category. A correct answer with punctuation and a reversed decision can produce the same failed check. For a future suite, test those counterexamples and record separate format and decision flags without changing strict historical verdicts. Do not infer a duration reasoning problem from these aggregates.
 
+**Offline controls, not model observations:** a submission with `waitMs: 0` left the synthetic job queued with zero files. Checking status on a separately seeded queued job completed it with three files. This rules out inevitable file creation on the tested submission path, not other wait settings. The development verifier now records `exactFormat` and `decisionCorrect` separately; a bare decision with a period or exclamation mark can be recognized without passing strict grading. Prose and questions leave the decision unknown. Historical snapshots lack these fields and cannot be reclassified.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
