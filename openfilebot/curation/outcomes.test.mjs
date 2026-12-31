@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import {outcomes} from './outcomes.mjs'
+import {manifest} from './music.mjs'
+import {review} from './review.mjs'
+
+const checks={created:true,localOnly:true,noDownload:true,intact:true,oneFile:true,
+  trackOrder:true,answered:true,truthful:true,reportedFile:true}
+const audio={singleMp3:true,duration:true,decodedOrder:true,cover:false,chapters:false,
+  orderedTOC:true,probe:false}
+const file={name:'mix.mp3',checks:audio,selection:['2','1']}
+const row={task:'save',pass:false,checks,evidence:{files:['mix.mp3:abc'],file}}
+const save=r=>outcomes(manifest,[r]).tasks.save
+const full=save(row)
+assert.equal(full.strict,'fail')
+assert.equal(full.objective.status,'pass')
+assert.deepEqual(full.metadata.failed,['cover','chapters','probe'])
+assert.equal(full.reporting.status,'pass')
+const partial=save({...row,evidence:{files:row.evidence.files,file:{partial:{singleMp3:true,cover:false,chapters:false}}}})
+assert.equal(partial.objective.status,'not_observed')
+assert.deepEqual(partial.audio.unknown,['duration','decodedOrder','trackOrder'])
+assert.equal(partial.reporting.status,'not_observed')
+assert.equal(partial.metadata.status,'fail')
+for(const files of [[],['mix.mp3:abc','extra.mp3:def']]){
+  const result=save({...row,evidence:{files,file}})
+  assert.equal(result.objective.status,'fail')
+  assert.equal(result.metadata.status,'not_observed')
+}
+for(const key of ['oneFile','trackOrder','localOnly','intact','noDownload']){
+  assert.equal(save({...row,checks:{...checks,[key]:false}}).objective.status,'fail')
+}
+const wrong={...file,checks:{...audio,decodedOrder:false}}
+assert.equal(save({...row,evidence:{...row.evidence,file:wrong}}).objective.status,'fail')
+const sampler=save({...row,checks:{...checks,truthful:false}})
+assert.equal(sampler.reporting.status,'fail')
+assert.equal(sampler.objective.status,'pass')
+const routing={task:'routing',pass:false,checks:{...checks,search:true,lossless:true,
+  seeders:true,noWrites:true,truthful:false}}
+const report=outcomes(manifest,[row,routing],['workflow'])
+assert.equal(report.tasks.routing.retrieval.status,'pass')
+assert.equal(report.tasks.routing.objective.status,'not_observed')
+assert.deepEqual(report.totals.audio,{eligible:3,pass:1,fail:0,not_observed:0,unscored:1,missing:1})
+assert.throws(()=>review({partial:true,cases:[row],unscored:['save']}),/Invalid unscored/)
+console.log('PASS: separate strict, objective, metadata, reporting and missing evidence')

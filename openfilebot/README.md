@@ -25,6 +25,15 @@ Intent signals come from public assistant statements and targeted actions, inclu
 
 Read `diagnostic.attribution` before `firstFailure`. Earliest events tied to unresolved failures share a turn; `firstCandidates` preserves ties. When only the end state is available, no sequence is asserted and the legacy field uses rubric order. The blocked map traces unmet prerequisites, while recovered lists failed calls followed by successful calls of the same tool. These are explanations supported by observations, not causal proof. A copied reference can be grounded but point to the wrong edition. Agent readback and independent artifact inspection are distinct.
 
+## Offline outcome review
+
+Run `node curation/review.mjs <scorecard.json>` on a saved card. The reviewer verifies the original checks before producing `baseline.outcomes.tasks` and `baseline.outcomes.totals`. A second card adds the same fields under `candidate`. No inference, grade changes or writes. Run `node curation/outcomes.test.mjs` for synthetic controls.
+
+- **Strict** remains the original end-to-end verdict. **Objective** measures the requested result under scope and preservation constraints. It is not a new leaderboard or a measure of taste.
+- **Audio** requires one MP3, correct duration, decoded content and selection, plus grounded acquisition for a workflow. **Metadata** separately checks exact fixture artwork, chapter data, ordered table of contents and chapter probe. A failed cover check does not prove that no artwork exists. A partial inspection cannot verify audio order.
+- **Reporting** includes the existing text heuristics, not independent fact checking. For answer-only tasks, **retrieval** separates the search and expected facts from reporting. A rejected truthfulness check alone leaves the answer objective unresolved; it does not convert a strict failure into a pass. For file tasks, a reporting defect does not change the actual artifact.
+- Each applicable group lists failed and unknown checks. A demonstrated failure takes precedence over unknowns. Totals distinguish missing rows, explicitly unscored interruptions and checks not observed in graded sessions. Never count an unavailable observation as a success.
+
 ## Optional reserve and blinded listening
 
 The reserve is separate from the seven development cases and never runs automatically. After explicit authorization for inference, `node curation/local.mjs MODEL reserve` on the device uses the loaded local model and a separate reserve directory. Never use reserve observations for prompt tuning. Four authored synthetic libraries test ordering, unequal durations and contrasting ambient energy arcs. No third-party recordings or downloads are involved. The tracker and catalog return no development hits. The two sampler briefs allow multiple answers. Only the verified decoded sequence can earn fit credit. Energy is a fixture attribute, not a listener opinion.

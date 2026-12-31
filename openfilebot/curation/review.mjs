@@ -5,6 +5,7 @@ import {manifest as dev,grade} from './music.mjs'
 import {reserve} from './reserve.mjs'
 import {reliability} from './reliability.mjs'
 import {coverage,contrast} from './coverage.mjs'
+import {outcomes} from './outcomes.mjs'
 
 export function review(baseline,candidate){
   reliability([...dev,...reserve],[])
@@ -12,7 +13,10 @@ export function review(baseline,candidate){
   if(candidate&&(candidate.split??'dev')!==(baseline.split??'dev'))throw Error('Mixed splits')
   const suite=baseline.cases[0]?.suite
   const cohorts=[]
-  function verify({cases,partial=false}){
+  function verify({cases,partial=false,unscored=[]}){
+    if(!Array.isArray(unscored)||new Set(unscored).size!==unscored.length||
+      unscored.some(t=>!manifest.some(c=>c.task===t)||cases.some(c=>c.task===t)))
+      throw Error('Invalid unscored task list')
     if(!suite||!cases.length||(!partial&&cases.length!==manifest.length)||new Set(cases.map(r=>r.task)).size!==cases.length)
       throw Error('Expected one result per task; incomplete or duplicate scorecard')
     const model=cases[0].model
@@ -28,7 +32,8 @@ export function review(baseline,candidate){
     }
     cohorts.push(verified)
     const {byCapability:capabilities,...scope}=coverage(manifest,verified)
-    return {model,passed:cases.length-Object.keys(failed).length,failed,diagnostics,capabilities,scope}
+    return {model,passed:cases.length-Object.keys(failed).length,failed,diagnostics,capabilities,scope,
+      outcomes:outcomes(manifest,verified,unscored)}
   }
   const before=verify(baseline)
   if(!candidate)return {suite,total:manifest.length,baseline:before}
