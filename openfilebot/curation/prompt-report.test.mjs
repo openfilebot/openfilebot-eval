@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {baseline,records,version,interruptedCard} from './prompt-plan.mjs'
+import {transition,verifyPair} from './prompt-report.mjs'
+import {review} from './review.mjs'
+for(const [a,b,t] of [['pass','fail','loss'],['fail','pass','gain'],['pass','pass','bothPass'],
+  ['fail','fail','bothFail'],['pass','unscored','unpaired'],['missing','fail','unpaired']])
+  assert.equal(transition(a,b),t)
+const a=baseline('minicpm5'),dir=records+'/'+version+'/minicpm5-'+a.sha256.slice(0,12)
+const prefix=interruptedCard(dir),b=JSON.parse(readFileSync(dir+'/remaining/scorecard.json'))
+assert.throws(()=>review(a,b),/incompatible suites/)
+const rows=verifyPair(a,b,prefix)
+assert.equal(rows.length,7)
+assert.equal(rows.find(r=>r.task==='save').result,'unpaired')
+for(const patch of [{sha256:'a'.repeat(64)},{context:4096},{snapshot:'wrong'},{bridge:'wrong'},
+  {resumedBridge:'wrong'},{cases:b.cases.slice(1)}])
+  assert.throws(()=>verifyPair(a,{...b,...patch},prefix))
+const tampered=structuredClone(b)
+tampered.cases[2].pass=!tampered.cases[2].pass
+assert.throws(()=>verifyPair(a,tampered,prefix),/verdict/)
+console.log('PASS: strict transitions, pinned identity, recovered prefix, missing coverage and grade integrity')

@@ -60,3 +60,9 @@ MiniCPM5 B: the parent directory holds the interrupted prefix. Use only
 `--resume-context` recovery. It retains routing and acquire and marks save
 unscored. The parent turns log covers those three tasks; the log under
 `remaining/` covers only untouched tasks. Do not count the prefix twice.
+
+Run `node curation/prompt-report.mjs` for a read-only snapshot. It checks
+the pinned pair and replays each card independently. Totals include only
+models with a candidate card; check `withCard` and queue status before
+interpreting them. Unpaired rows show both sides so pending or missing tasks
+remain distinct from unscored interruptions. This is not a ranking.
