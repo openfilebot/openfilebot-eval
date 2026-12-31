@@ -1,4 +1,12 @@
 const model='tencent/hy4.1-flash'
+// Absolute per-completion deadline, including prompt processing and response body.
+export const localTurnMs=60*60*1000
+export function guardLocalTurn(req,stopped){
+  const deadline=setTimeout(()=>req.destroy(Object.assign(
+    Error('LM Studio turn exceeded one hour; unscored'),{code:'LOCAL_TURN_TIMEOUT'})),localTurnMs)
+  const stop=setInterval(()=>{if(stopped())req.destroy(Error('Local stop'))},2000)
+  req.once('close',()=>{clearTimeout(deadline);clearInterval(stop)})
+}
 export function payload(body,expected=model){
   if(body.model!==expected||body.stream!==false||
      body.messages.filter(m=>m.role==='user'&&!m.hostEvent).length!==1)throw Error('Unexpected pilot settings')

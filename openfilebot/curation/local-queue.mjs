@@ -34,7 +34,7 @@ try{
       if(!info?.capabilities?.trained_for_tool_use){state('unsupported',model,phase);continue}
       state('loading',model,phase)
       if(!info.loaded_instances.some(i=>i.id===key)&&
-          !run(lms,['load',model,'-c','16384','--identifier',key,'--ttl','1800','-y'])){
+          !run(lms,['load',model,'-c','16384','--identifier',key,'--ttl','7200','-y'])){
         state('load-error',model,phase);unavailable.add(model);continue
       }
       try{

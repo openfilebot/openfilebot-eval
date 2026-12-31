@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import {existsSync,readFileSync,mkdirSync,appendFileSync} from 'node:fs'
 import {manifest,screened} from './music.mjs'
 import {save} from './runtime.mjs'
-import {payload} from './transport.mjs'
+import {payload,guardLocalTurn} from './transport.mjs'
 const [model,task]=process.argv.slice(2)
 if(!/^[a-z0-9-]+$/.test(model??'')||task&&!manifest.some(c=>c.task===task))throw Error('Invalid local model or task')
 const prefix='OFB:'
@@ -39,7 +39,7 @@ if(process.platform==='linux'){
   const rows=[]
   const stopped=()=>existsSync('LOCAL_STOP')||Date.now()>=Date.parse('2027-01-04T23:39:00-05:00')
   const check=()=>{if(stopped())throw Error('Local evaluation stopped')}
-  // No fetch header timeout for slow local inference. Cancel only on project stop.
+  // Avoid fetch's shorter header timeout. Each model call has its own deadline.
   const complete=body=>new Promise((resolve,reject)=>{
     const req=http(base+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'}},res=>{
       let text=''
@@ -51,8 +51,8 @@ if(process.platform==='linux'){
         }catch(e){reject(e)}
       })
     })
-    const timer=setInterval(()=>{if(stopped())req.destroy(Error('Local stop'))},2000)
-    req.on('error',reject).on('close',()=>clearInterval(timer))
+    req.on('error',reject)
+    guardLocalTurn(req,stopped)
     req.end(JSON.stringify({...body,model:key}))
   })
   async function run(id){
@@ -70,7 +70,10 @@ if(process.platform==='linux'){
         const turn=++n
         const log=data=>appendFileSync(dir+'/turns.jsonl',JSON.stringify({task:id,turn,...data})+'\n')
         log({request:true})
-        const reply=await complete(request)
+        const reply=await complete(request).catch(e=>{
+          log({unscored:true,error:e.code??'LOCAL_TRANSPORT_ERROR'})
+          throw e
+        })
         const first=reply.choices[0]
         const {content,tool_calls}=first.message
         log({finish:first.finish_reason,usage:reply.usage,content,tool_calls})

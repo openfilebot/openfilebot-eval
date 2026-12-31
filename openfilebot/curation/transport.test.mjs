@@ -1,5 +1,30 @@
 import assert from 'node:assert/strict'
-import {payload,decode} from './transport.mjs'
+import {payload,decode,guardLocalTurn} from './transport.mjs'
+import {EventEmitter} from 'node:events'
+import {mock} from 'node:test'
+mock.timers.enable({apis:['setTimeout','setInterval']})
+try{
+  const errors=[]
+  function start(stopped=()=>false){
+    const req=new EventEmitter()
+    req.destroy=e=>{errors.push(e);req.emit('close')}
+    guardLocalTurn(req,stopped)
+    return req
+  }
+  const first=start()
+  mock.timers.tick(3_599_999)
+  assert.equal(errors.length,0)
+  first.emit('close')
+  start()
+  mock.timers.tick(3_599_999)
+  assert.equal(errors.length,0)
+  mock.timers.tick(1)
+  assert.equal(errors[0].code,'LOCAL_TURN_TIMEOUT')
+  start(()=>true)
+  mock.timers.tick(2000)
+  assert.equal(errors[1].message,'Local stop')
+  console.log('PASS: independent one-hour turn deadlines, cleanup and manual stop')
+}finally{mock.timers.reset()}
 import {reserve} from './runtime.mjs'
 const ledger={used:36,outputUsed:2304}
 const settle=reserve(ledger,()=>{})

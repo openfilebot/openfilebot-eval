@@ -6,6 +6,8 @@ The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted
 
 The Windows supervisor loads one small model at a time on LM Studio's loopback-only server. WSLC runs the DSH loop, tools and grader; the Windows bridge only relays requests over standard I/O to the local endpoint. No API key or paid fallback. The first pass attempts routing on all eight selected models; the adaptive pass resumes saved tasks, screens the workflow only after all three prerequisites fail, and leaves provider errors unscored. The five-day queue ends January 4, 2027 at 23:39 Eastern.
 
+Each LM Studio completion gets one hour from request dispatch through the end of the response, renewed on every turn. A timeout is an unscored interruption, never a latency penalty. Manual stop and the campaign end still take precedence.
+
 From this directory, use `Get-Content results/local/queue.json` to check progress. The supervisor log, per-turn records, per-case evidence and scorecards live under ignored `results/local/`. A partial scorecard is not a model ranking. Preserve earlier evidence when changing the evaluator or model files.
 
 - Stop local work with `New-Item -ItemType File LOCAL_STOP`. The separate `CAMPAIGN_STOP` stays in place for OpenRouter.
