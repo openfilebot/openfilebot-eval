@@ -1,5 +1,7 @@
 # OpenFileBot music evaluation
 
+See [Prompt findings](PROMPT_FINDINGS.md) for recurring symptoms, possible shared causes and proposed tests. This log stays outside model context.
+
 The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted at `/repo/openfilebot`. All seven tasks are development diagnostics for one shared case family. None is an independent holdout. Keep the separate paid campaign stopped.
 
 ## Local LM Studio pilot
