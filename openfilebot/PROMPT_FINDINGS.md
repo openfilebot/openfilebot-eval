@@ -37,6 +37,12 @@ Use this log to decide which instruction changes deserve a controlled test. It i
 
 Target for a later controlled skill test: use workspace-relative paths and identify a concrete change before rerunning an unsuccessful command. Compare unchanged retries and verified output on matched cases. The request log alone does not establish command exits, library errors or final outcome. Check the fixture and tool feedback before attributing the retries to the prompt.
 
+### P05: A narrow result window becomes an unsupported absence claim
+
+2026-12-31 Eastern, BlackBoxToolCall weights `73520c7037d5`, snapshot `3bd745f68590`, autonomous routing. One affected model among three completed routing sessions, one distinct scenario, no repeats. Asked about a seeded lossless edition without downloading, the agent requested `limit: 1`, saw a lossy result, then reported “No lossless edition was found in the indexed releases” without widening the search. It proposed more searching instead of doing it.
+
+Offline replay with the installed tool and identical query returned one of four entries at limit 1 and included FLAC when widened to 25. The same model acquired the correct edition in a separate session after requesting the acquisition skill and omitting the limit. That changes several variables and does not prove the skill caused the improvement. Unlike G01, the routing evidence genuinely lacked the requested edition. Test a tool-description reminder to broaden a limited search before claiming absence; compare correct availability and abstention on matched seeded and unseeded cases.
+
 ## Grader exceptions (excluded from prompt trends)
 
 ### G01: Distinct editions mistaken for contradictory availability
@@ -50,6 +56,8 @@ Target the grader, not the prompt. Test edition-specific claims against observed
 ### I01: Context exhaustion before a complete response
 
 2026-12-31 Eastern, UniMerge weights `e9020ce7714f`, snapshot `e15de66ab461`, routing turn 1. LM Studio returned length at 3,860 input plus 12,524 completion tokens, exactly the 16,384 context. No completed answer or executed tool to grade. This is not a timeout or evidence of a wrong decision. Six subsequent tasks were not attempted by this worker. Track separately from prompt symptoms and keep context fixed for the cohort.
+
+Second context exhaustion on 2026-12-31 Eastern: BugioVision weights `b4948e7615b9`, snapshot `b4c17eb5d90a`, save turn 3. Two chaptering requests preceded a length stop at 4,585 input plus 11,799 completion tokens. No completed save verdict. The duplicate requests alone do not explain the exhaustion. Two distinct scenarios and two models now exhibit this infrastructure boundary, with no same-input repeats. Acquisition completed on BugioVision at the same context size.
 
 ## How to update this log
 

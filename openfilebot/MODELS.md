@@ -7,8 +7,8 @@ Random order, one model at a time. Load and provider errors are unscored.
 | 1 | minicpm5 | No | unscored-error | Worker interrupted or incompatible; see queue.log | 2026-12-31T05:43:26.738Z |
 | 2 | majorana1 | Yes | load-error | Error: Failed to load model.     (X) CAUSE   error loading model: check_tensor_dims: tensor 'token_embd.weight' not found  | 2026-12-31T05:43:32.445Z |
 | 3 | unimerge | Yes | unscored-error | Worker interrupted or incompatible; see queue.log | 2026-12-31T05:57:51.354Z |
-| 4 | bugiovision | Yes | running |  | 2026-12-31T05:57:57.574Z |
-| 5 | blackboxtoolcall | Yes | queued |  |  |
+| 4 | bugiovision | Yes | unscored-error | Worker interrupted or incompatible; see queue.log | 2026-12-31T06:28:11.764Z |
+| 5 | blackboxtoolcall | Yes | running |  | 2026-12-31T06:28:20.597Z |
 | 6 | sagui | Yes | queued |  |  |
 | 7 | glimmer | Yes | queued |  |  |
 | 8 | verotoolcall | Yes | queued |  |  |
