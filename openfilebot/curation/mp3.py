@@ -56,7 +56,7 @@ def build(path,rows):
     tags.add(CTOC(element_id='toc',flags=3,child_element_ids=order,sub_frames=[TIT2(encoding=3,text=['Tracks'])]))
     tags.save(path,v2_version=4)
 
-def verify(path,rows):
+def verify(path,rows,require_artist=True):
     info=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_chapters','-show_format','-show_streams',str(path)]))
     info['chapters'].sort(key=lambda chapter:float(chapter['start_time']))
     tags=ID3(path)
@@ -70,7 +70,7 @@ def verify(path,rows):
         'singleMp3':audio==['mp3'] and info['format']['format_name']=='mp3',
         'duration':abs(float(info['format']['duration'])-seconds)<.2,
         'cover':any(x.type==3 and x.data==png() for x in tags.getall('APIC')),
-        'chapters':cues==expected,
+        'chapters':cues==expected if require_artist else [x[:4] for x in cues]==[x[:4] for x in expected],
         'orderedTOC':len(toc)==1 and int(toc[0].flags)==3 and toc[0].child_element_ids==[x[0] for x in expected],
         'probe':len(info['chapters'])==len(rows) and all(
             abs(float(p['start_time'])*1000-x[1])<2 and abs(float(p['end_time'])*1000-x[2])<2

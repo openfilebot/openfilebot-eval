@@ -1,23 +1,8 @@
 // Standalone operator CLI. The SDK owns authentication, not the observer.
 import OpenAI from 'openai'
-import {existsSync,readFileSync} from 'node:fs'
 import {payload,decode} from '../media/device.mjs'
-import {runHarold,scoreDir} from './run.mjs'
-import {allCases} from './adaptive.mjs'
+import {runNative,status} from './native.mjs'
 const model='tencent/hy4.1-flash'
-const read=p=>existsSync(p)?JSON.parse(readFileSync(p,'utf8')):null
-function status(){
-  const ledger=read('results/api-requests.json')
-  const state=read(scoreDir+'/screening.json')
-  const cases=allCases.flatMap(id=>{
-    const r=read(scoreDir+'/'+id+'.json')
-    return r?[{id,pass:r.pass,turns:r.turns,tools:r.trace?.map(t=>t.name),failedChecks:r.failedChecks}]:[]
-  })
-  console.log(JSON.stringify({model,scoreDir,locked:existsSync('results/api.lock'),
-    requests:ledger?.used??0,completionTokens:ledger?.outputUsed??0,
-    status:state?.status??'not started',next:state?.next?.id,interrupted:state?.interruptedCase,reason:state?.interruption,
-    skipped:state?.skipped?.length,passed:cases.filter(r=>r.pass).length,cases}))
-}
 export function transport(client){
   return async(body,signal)=>{
     const input=JSON.parse(payload(body))
@@ -32,9 +17,10 @@ export function transport(client){
 }
 if(import.meta.main){
   const [mode,...extra]=process.argv.slice(2)
-  if(extra.length||!['--status','--adaptive'].includes(mode))throw Error('Use --status or --adaptive')
-  if(mode==='--status')status()
+  if(extra.length||!['--status','--adaptive','--exhaustive'].includes(mode))throw Error('Use --status, --adaptive or --exhaustive')
+  if(mode==='--status')console.log(JSON.stringify(status()))
   else{
+    if(status().stop)throw Error('Campaign stopped')
     let client
     try{client=new OpenAI({baseURL:'https://openrouter.ai/api/v1',maxRetries:0,logLevel:'off',
       fetch:(url,opts)=>{
@@ -42,6 +28,6 @@ if(import.meta.main){
         return fetch(url,{...opts,redirect:'error'})
       }})}
     catch{throw Error('Configure the standalone SDK before launching the evaluation')}
-    await runHarold({model,complete:transport(client),mode:'adaptive'})
+    await runNative({model,complete:transport(client),mode:mode.slice(2)})
   }
 }

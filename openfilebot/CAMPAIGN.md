@@ -1,6 +1,18 @@
 # OpenFileBot | autonomous media evaluation
 
-## Active scope: Harold only
+## Active scope: Harold native music pilot
+
+Use `./install-haven.ps1` for an offline install. This does not start inference or clear CAMPAIGN_STOP. From /data/openfilebot-eval in haven-mausbot run `node curation/native.test.mjs` for controls and `node curation/observe.mjs` for results. The provider entry point is `curation/openrouter.mjs`. The old synthetic Harold launcher is disabled. Never merge its outputs into a native scorecard.
+
+The active suite registers the installed Gazelle, Prowlarr and download plugin definitions and the foreground DSH Bash plugin with the native registry. Only gazelle_music, prowlarr_search, download_file, download_status and bash are exposed. A restricted Linux workspace uses Landlock, seccomp, a non-root UID and a clean environment. The tracker client, download service and completion notification use fixtures. Audio is generated locally, not an artist recording. There is no live download, publication, wallet operation or full ACP session.
+
+Each case gets a fresh conversation, workspace and source references. Four diagnostics cover real routing calls, acquisition, saving locally available files and catalog lookup. The autonomous case requires a grounded private tracker choice, download completion, actual audio processing, cover and chapter metadata, readback and an accurate filename. Adaptive mode withholds that case only after failures in all three of routing, acquisition and save. Exhaustive mode attempts all five. An untested workflow has a null autonomy result. Counts are descriptive smoke tests, not a model ranking, unseen holdout estimate or curation F1.
+
+Each result stores ordered tool names, turn boundaries, exit codes, checks and usage rather than raw prompts, shell commands or model text. The evaluator decodes the MP3 independently and checks distinguishable audio signals. A background completion is not attributed to the model. Source, schema, version and skill changes produce a new results directory. Run with inference stopped while replacing code.
+
+## Archived simulator documentation (not the active protocol)
+
+Everything below records retired experiments only, including their tool menus, budgets and launch commands. Do not use them for production capability claims.
 
 **Acquisition policy:** All audio, including Creative Commons examples, must come from the configured private Orpheus tracker via Prowlarr. Public pages can document credits and licensing, never supply media. Only accept a current reference from the selected tracker. A miss or rate limit does not authorize a public fallback. Live calibration is read-only until the tracker handoff is verified.
 

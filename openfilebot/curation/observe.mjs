@@ -1,38 +1,14 @@
-// Independent of the provider client. Read only checkpoint metadata.
-import {existsSync,readFileSync} from 'node:fs'
+// Metadata only; no provider client and no inference.
+import {status} from './native.mjs'
 import {setTimeout as wait} from 'node:timers/promises'
-import {scoreDir} from './run.mjs'
-import {allCases} from './adaptive.mjs'
-import {halt} from '../week.mjs'
-const read=p=>existsSync(p)?JSON.parse(readFileSync(p,'utf8')):null
-export function observe(dir=scoreDir,root='results'){
-  const ledger=read(root+'/api-requests.json')??{used:0}
-  const screen=read(dir+'/screening.json')
-  const active=existsSync(root+'/api.lock')
-  const rows=allCases.flatMap(id=>{
-    const r=read(dir+'/'+id+'.json')
-    return r?[{id,at:r.at,pass:r.pass,reason:r.reason,turns:r.turns,
-      tools:r.trace.map(t=>t.name),errors:r.trace.filter(t=>t.result?.error).length,
-      failedChecks:r.failedChecks}]:[]
-  })
-  const workflow=rows.find(r=>r.id==='workflow')
-  const live=active&&screen?.status==='running'
-  const listener=workflow?(workflow.pass?'passed':'failed'):
-    live&&screen.next?.id==='workflow'?'in progress':
-    screen?.skipped?.includes('workflow')?'screened out':
-    'not tested'
-  return {dir,active,status:screen?.status??'waiting',requests:ledger.used,completionTokens:ledger.outputUsed??0,missingUsage:ledger.missingUsage??0,
-    listener,next:live?screen.next?.id:undefined,interruption:screen?.interruption,
-    tested:rows.length,passed:rows.filter(r=>r.pass).length,latest:rows.toSorted((a,b)=>b.at.localeCompare(a.at))[0]?.id,
-    cases:rows}
-}
+export const observe=status
 if(import.meta.main){
   let last
   do{
-    const state=observe(),line=JSON.stringify(state)
+    const state=status(),line=JSON.stringify(state)
     if(line!==last)console.log(line)
     last=line
-    if(!process.argv.includes('--watch')||halt()||(!state.active&&state.status!=='waiting'))break
+    if(!process.argv.includes('--watch')||state.stop||(!state.locked&&state.state))break
     await wait(2000)
   }while(true)
 }

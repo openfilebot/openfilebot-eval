@@ -1,5 +1,9 @@
 # OpenFileBot Eval
 
+The supported Harold music benchmark is documented in [CAMPAIGN.md](CAMPAIGN.md). It runs inside haven-mausbot. Run `wslc exec -w /data/openfilebot-eval haven-mausbot node curation/native.test.mjs` for offline controls. The next-action runner described below is a separate historical experiment, not the music benchmark.
+
+## Historical next-action benchmark
+
 Local, synthetic **next-action** benchmark for DeepSeekHarness 0.4.1-alpha.1. The existing haven-mausbot WSLC compiles tool schemas and validates proposed calls with the installed DSH tools package. Windows owns LM Studio, model lifecycle, checkpoints and reporting. The two sides use standard input/output, not a network listener in the container.
 
 This tests the OpenAI-compatible native tool-call boundary, not the entire agent loop, pi-ai streaming, real tool execution, wallet permissions, retrieval quality or final answers. No handler is registered or executed. Prompts are synthetic, with no live user messages, private keys or external judges.

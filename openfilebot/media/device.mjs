@@ -1,7 +1,6 @@
 import {existsSync} from 'node:fs'
 import {join,isAbsolute} from 'node:path'
 import {execFile} from 'node:child_process'
-import {runHarold} from '../curation/run.mjs'
 
 const model='tencent/hy4.1-flash'
 export function helper(){
@@ -67,6 +66,8 @@ if(import.meta.main){
       proc.stdin.on('error',()=>reject(Error('Request input failed')))
       proc.stdin.end(input)
     })
-    await runHarold({model,complete,...pilotOptions(process.argv.slice(3))})
+    if(process.platform!=='linux')throw Error('Native music evaluation requires haven-mausbot')
+    const {runNative}=await import('../curation/native.mjs')
+    await runNative({model,complete,...pilotOptions(process.argv.slice(3))})
   }
 }

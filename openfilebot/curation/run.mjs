@@ -62,63 +62,9 @@ function report(rows){
       stages:Object.fromEntries(isolated.map(r=>[r.id,{pass:r.pass,reason:r.reason,...r.diagnostics}]))},
     untested:[...stages,...segments,...Object.keys(ladder)].filter(id=>!rows.some(r=>r.id===id))}
 }
-export async function runHarold({model,complete,segmentsOnly=false,ladderKey,mode=segmentsOnly||ladderKey!==undefined?'pilot':'adaptive'}){
-  if(model!=='tencent/hy4.1-flash'||halt())throw Error('Pilot unavailable')
-  if(!['adaptive','exhaustive','pilot'].includes(mode)||(segmentsOnly&&ladderKey!==undefined)||
-    (mode!=='pilot'&&(segmentsOnly||ladderKey!==undefined)))throw Error('Choose one pilot mode')
-  const plan=ladderKey!==undefined?ladderPlan(ladderKey):segmentsOnly?segments:stages
-  const out=scoreDir
-  mkdirSync(out,{recursive:true})
-  const lock='results/api.lock',ledger='results/api-requests.json'
-  writeFileSync(lock,String(process.pid),{flag:'wx'})
-  let worker
-  try{
-    prepare()
-    const budget=existsSync(ledger)?JSON.parse(readFileSync(ledger)):{used:0}
-    if(!Number.isSafeInteger(budget.used)||budget.used<0)throw Error('Invalid request ledger')
-    const charge=()=>{
-      if(halt())throw Error('Campaign stopped')
-      return reserve(budget,b=>save(ledger,b))
-    }
-    worker=bridge('worker.mjs',tmp)
-    const rows=allCases.filter(id=>existsSync(out+'/'+id+'.json')).map(id=>{
-      const r=JSON.parse(readFileSync(out+'/'+id+'.json'))
-      if(r.id!==id||r.suite!==suite||r.model!==model||r.split!=='validation'||r.caseKey!==validationKey(id)||r.provider!=='openrouter'||r.variant!=='Harold')throw Error('Checkpoint identity mismatch')
-      return r
-    })
-    const execute=async(id,maxTurns)=>{
-      const r=await episode(worker,complete,{model,id,variant:'Harold',charge,maxTurns,caseKey:validationKey(id)})
-      if(r.split!=='validation'||r.caseKey!==validationKey(id))throw Error('Worker case mismatch')
-      if(r.reason==='timeout')throw Error('Timed out; unscored')
-      if(r.reason==='truncated'){
-        save(out+'/incomplete-'+id+'.json',{id,suite,model,reason:r.reason,turns:r.turns,usage:r.usage})
-        throw Object.assign(Error('Completion limit reached; unscored'),{code:'truncated'})
-      }
-      return {...r,suite,provider:'openrouter'}
-    }
-    const path=out+'/screening.json'
-    const incompatible=existsSync(path)&&JSON.parse(readFileSync(path)).status==='incompatible'
-    if(incompatible)throw Error('Candidate previously reported incompatible tool support')
-    if(mode!=='pilot'){
-      const result=await screen({rows,mode,execute,
-        saveCase:r=>save(out+'/'+r.id+'.json',r),
-        checkpoint:state=>{
-          save(path,{suite,model,...state})
-          if(rows.length)save(out+'/scorecard.json',{...report(rows),screening:state})
-        }})
-      console.log(mode,result.status,'tested',rows.length,'skipped',result.skipped.length,'deferred',result.pending.length)
-      return result
-    }
-    const pending=plan.filter(id=>!rows.some(r=>r.id===id))
-    for(const id of pending){
-      const path=out+'/'+id+'.json'
-      const result=await execute(id,cost(id))
-      save(path,result)
-      console.log(id,result.pass,result.turns)
-      rows.push(JSON.parse(readFileSync(path)))
-      save(out+'/scorecard.json',report(rows))
-    }
-  }finally{worker?.end();unlinkSync(lock)}
+// Legacy synthetic fixtures remain offline regression tests, never a provider runner.
+export async function runHarold(){
+  throw Error('Retired synthetic suite: use the container native runner')
 }
 if(import.meta.main){
   await import('./adaptive.test.mjs')
