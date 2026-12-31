@@ -31,6 +31,9 @@ if(process.platform==='linux'){
       return JSON.parse(line.value)
     },model)
     send({row})
+  }catch(error){
+    if(error.message!=='Unfinished DSH session; unscored')throw error
+    send({unscored:'turn-limit'})
   }finally{process.stdin.destroy()}
 }else{
   const base='http://127.0.0.1:1234'
@@ -54,7 +57,7 @@ if(process.platform==='linux'){
     engine:instance.engine,architecture:info.architecture,quantization:info.quantization}
   const dir='results/local/'+version+'/'+model+'-'+sha256.slice(0,12)+(held?'/reserve':'')
   mkdirSync(dir,{recursive:true})
-  const rows=[]
+  const rows=[],unscored=[]
   const stopped=()=>existsSync('LOCAL_STOP')||Date.now()>=Date.parse('2027-01-04T23:39:00-05:00')
   const check=()=>{if(stopped())throw Error('Local evaluation stopped')}
   // Avoid fetch's shorter header timeout. Each model call has its own deadline.
@@ -76,11 +79,12 @@ if(process.platform==='linux'){
   async function run(id){
     const child=spawn('wslc.exe',['exec','-i','-w','/repo/openfilebot','openfilebot-eval-dev','node','curation/local.mjs',model,id],{stdio:['pipe','pipe','inherit']})
     const exit=new Promise(resolve=>child.once('close',resolve))
-    let row,n=0
+    let row,n=0,limit=false
     try{
       for await(const line of createInterface({input:child.stdout})){
         if(!line.startsWith(prefix))continue
         const msg=JSON.parse(line.slice(prefix.length))
+        if(msg.unscored==='turn-limit'){limit=true;child.stdin.end();continue}
         if(msg.row){row=msg.row;child.stdin.end();continue}
         check()
         const request=msg.request
@@ -99,7 +103,9 @@ if(process.platform==='linux'){
         check()
         child.stdin.write(JSON.stringify({choices:[{finish_reason:first.finish_reason,message:{content,tool_calls}}],usage:reply.usage})+'\n')
       }
-      if(await exit!==0||row?.task!==id||row.model!==model)throw Error('Incomplete local evaluation; unscored')
+      const code=await exit
+      if(code===0&&limit&&!row&&n===32)return null
+      if(code!==0||row?.task!==id||row.model!==model)throw Error('Incomplete local evaluation; unscored')
       return row
     }finally{child.stdin.destroy();child.kill()}
   }
@@ -108,7 +114,14 @@ if(process.platform==='linux'){
     check()
     const path=dir+'/'+c.task+'.json'
     if(!existsSync(path)&&screened(c,rows))continue
-    const row=existsSync(path)?JSON.parse(readFileSync(path)):await run(c.task)
+    const marker=dir+'/'+c.task+'.unscored.json'
+    const row=existsSync(path)?JSON.parse(readFileSync(path)):existsSync(marker)?null:await run(c.task)
+    if(!row){
+      if(!existsSync(marker))save(marker,{...identity,task:c.task,reason:'turn-limit'})
+      unscored.push(c.task)
+      console.log(model,c.task,'UNSCORED turn-limit')
+      continue
+    }
     if(row.task!==c.task||row.model!==model||rows.length&&rows[0].suite!==row.suite)throw Error('Suite mismatch')
     const verified=grade(row)
     if(verified.pass!==row.pass)throw Error('Checkpoint verdict mismatch')
@@ -117,6 +130,11 @@ if(process.platform==='linux'){
     rows.push(row)
     console.log(model,c.task,row.pass?'PASS':row.failed)
     const {byCapability:capabilities,...scope}=coverage(manifest,rows)
-    save(dir+'/scorecard.json',{...identity,split:held?'holdout':'dev',cases:rows,partial:rows.length!==manifest.length,capabilities,scope})
+    save(dir+'/scorecard.json',{...identity,split:held?'holdout':'dev',cases:rows,partial:rows.length!==manifest.length,unscored,capabilities,scope})
+  }
+  if(unscored.length){
+    const {byCapability:capabilities,...scope}=coverage(manifest,rows)
+    save(dir+'/scorecard.json',{...identity,split:held?'holdout':'dev',cases:rows,partial:true,unscored,capabilities,scope})
+    process.exitCode=2
   }
 }

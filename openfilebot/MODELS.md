@@ -4,9 +4,9 @@ Random order, one model at a time. Load and provider errors are unscored.
 
 | Order | Model | Tool training advertised | Status | Note | Updated (UTC) |
 |---:|---|---|---|---|---|
-| 1 | minicpm5 | No | running |  | 2026-12-31T05:08:01.338Z |
-| 2 | majorana1 | Yes | queued |  |  |
-| 3 | unimerge | Yes | queued |  |  |
+| 1 | minicpm5 | No | unscored-error | Worker interrupted or incompatible; see queue.log | 2026-12-31T05:43:26.738Z |
+| 2 | majorana1 | Yes | load-error | Error: Failed to load model.     (X) CAUSE   error loading model: check_tensor_dims: tensor 'token_embd.weight' not found  | 2026-12-31T05:43:32.445Z |
+| 3 | unimerge | Yes | running |  | 2026-12-31T05:43:36.583Z |
 | 4 | bugiovision | Yes | queued |  |  |
 | 5 | blackboxtoolcall | Yes | queued |  |  |
 | 6 | sagui | Yes | queued |  |  |
