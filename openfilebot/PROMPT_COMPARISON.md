@@ -8,6 +8,10 @@ test. This proves availability, not model uptake or improved performance.
 
 ## Matched local comparison
 
+**Completed 2026-12-31 Eastern. Do not promote B as a general improvement.** Of 42 model/task pairs, 33 had strict verdicts on both sides: 10 passed both, 18 failed both, five lost a pass and none gained one. A passed 15/33 versus B 10/33. Losses: BugioVision unavailable, BlackBoxToolCall and VeroToolCall acquisition, IteraCoder routing and unavailable. Three losses had empty final content. Nine pairs lack a comparable verdict. B alone had 10 passes, 25 failures, five interruptions and two screened workflows. Neither screening nor interruption is a failure. This selected cohort has no independent holdout or repeated sampling to isolate causality.
+
+Use the combined cards under `remaining/` for MiniCPM5, BlackBoxToolCall and Sagui. After the user reported a CPU allocation change, BlackBoxToolCall retained its three verified rows and restarted at browse; Sagui restarted at its interrupted first request. The Windows recovery bridge changed from `65a85c8a4ebb` to `7ab73e898df7`; the pinned WSLC evaluator, prompts and grading stayed fixed. The local report checks the recovered prefixes. Do not pool parent and combined cards.
+
 A is the installed baseline from suite `a6138bf0aa966c88`. Use authoritative
 cards from `eec26ed0e7e7` where resumed, otherwise `3bd745f68590`. Follow
 the original random order restricted to the affected models: MiniCPM5,

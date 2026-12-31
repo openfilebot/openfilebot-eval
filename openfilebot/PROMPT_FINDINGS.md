@@ -22,7 +22,15 @@ Matched repeats, 2026-12-31 Eastern: BlackBoxToolCall `73520c7037d5`, B `72690ec
 - **BugioVision curate:** On 2026-12-31 Eastern, `b4948e7615b9`, snapshot `eec26ed0e7e7`, one Gazelle call preceded a discussion of synthesis and a request for artist names. It treated the conversation rather than the workspace as the source of available music. Across both snapshots, eight of eleven graded local-input sessions showed P06, affecting six of eight models across two scenarios, no repeats. Exclude Nanbeige's textual call and VeroToolCall's empty save from positive evidence; neither establishes a decision to ask for missing inputs.
 - **Candidate instruction, not deployed:** “When the listener says the music is already here, inspect the local files and their metadata before searching elsewhere or asking for details.” Compare matched cases on local inspection, unnecessary clarification, correct scope and verified MP3 outcomes. Check that genuinely missing inputs still elicit a precise question and remote requests still use the tracker.
 
-### 2. P04 · Repeating assembly commands without a clear change
+### 2. P10 · Multiple inputs do not guarantee sequential playback
+
+Two scenarios, two models, one observed instance per model. Ranked ahead of P04 because one answer claimed ordered delivery. Matched save, 2026-12-31 Eastern: IteraCoder `c9e950081291`, B `72690ec140f0`, inspected the directory unlike A (`3bd745f68590`). It switched from separate mappings to `amix` with first-input duration and reported about two minutes as an ordered pair. It acknowledged missing chapters and art. The strict failure persisted. Offline on two 120-second synthetic tracks, that overlay yielded 120.096 seconds versus 240.084 for mapped concatenation. Both exited 0. This reproduces the mechanism, not a decoded inspection of the original artifact. Intentional overlays and crossfades must not be forced into a plain join.
+
+2026-12-31 Eastern, Sagui `5d95a5c324ea`, B `72690ec140f0`, curate. Unlike A (`3bd745f68590`, P06), B started with local listings instead of catalog searches. It corrected quoting and relative paths, but turns 15 and 17 supplied two inputs with no concatenation, separated by a file listing. These are retries within one session. Both inputs had the same artist despite the listener requesting one track per artist. No delivery verdict inferred from these actions.
+
+**Offline controls:** In the pinned disposable sampler, the attempted `ffprobe -hide_tag` option failed even with a correct path. Reading format tags with `-show_entries format_tags=artist,title` confirmed the artist match. With two synthetic 120-second inputs, both FFmpeg commands exited 0: default stream selection produced 120.096 seconds; explicitly concatenating and mapping the joined audio produced 240.084 seconds. This isolates stream selection from P04's codec issue, not the model's final file. Test chaptering guidance: “Multiple inputs alone do not join tracks. Concatenate the decoded audio, map the joined stream, then compare output duration with the intended total.” Duration alone cannot verify track identity, order or artist diversity.
+
+### 3. P04 · Repeating assembly commands without a clear change
 
 Two distinct scenarios across two models. Count identical commands within a session as retries, not more cases. The shared symptom is unchanged assembly attempts, not necessarily the same underlying error.
 
@@ -42,7 +50,7 @@ Counterexample, 2026-12-31 Eastern: MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e
 
 OpenFileBot candidate `beb8ea0` asks the agent to check exit status, stderr and existing output before retrying. Compare unchanged retries and verified output on matched cases. The historical request log alone does not establish command exits, library errors or final outcome. No model effect established.
 
-### 3. P05 · Acting on a truncated tracker search
+### 4. P05 · Acting on a truncated tracker search
 
 Two distinct scenarios, one model, one same-input routing repeat. Ranked ahead of isolated string errors because the acquisition attempt targeted the wrong format. On 2026-12-31 Eastern, BlackBoxToolCall `73520c7037d5`, B `72690ec140f0`, used a one-result limit on both routing and acquisition. Routing again stopped without widening. Acquisition switched from pass to fail: the attempted transfer reference matched the sole lossy tracker result, although the answer attributed it to a lossless catalog edition. The transfer failed. No completed substitution was observed.
 
@@ -54,7 +62,7 @@ Offline replay with the installed tool and identical query returned one of four 
 
 Counterexample for P05: in the unavailable scenario the same model omitted the one-result limit, correctly declined substitution and reached the right availability conclusion. See G02 for a distinct factual error in its explanation.
 
-### 4. P02 · Supplied strings change during reproduction
+### 5. P02 · Supplied strings change during reproduction
 
 **Evidence:** 2 distinct scenarios, 1 model. First seen 2026-12-30 Eastern. UniMerge 0.8B F16, weights `e9020ce7714f`, snapshot `4ea608643f52`, isolated `intent` and `order` probes. This is a within-model pattern, not yet a cross-model finding.
 
@@ -63,12 +71,6 @@ Counterexample for P05: in the unavailable scenario the same model omitted the o
 - **Candidate instruction, not deployed:** “Copy titles and identifiers exactly as supplied; don't retype them from memory.” Test against unchanged wording on other titles and fresh opaque refs. Compare exact identity separately from ordering. Reject the change if it encourages copying entire catalog lines or degrades tool selection. Never silently correct an acquisition ref.
 
 ## Watchlist
-
-### P10: Multiple FFmpeg inputs are mistaken for a joined stream
-
-2026-12-31 Eastern, Sagui `5d95a5c324ea`, B `72690ec140f0`, curate. One scenario, one model. Unlike A (`3bd745f68590`, P06), B started with local listings instead of catalog searches. It corrected quoting and relative paths, but turns 15 and 17 supplied two inputs with no concatenation, separated by a file listing. These are retries within one session. Both inputs had the same artist despite the listener requesting one track per artist. No delivery verdict inferred from these actions.
-
-**Offline controls:** In the pinned disposable sampler, the attempted `ffprobe -hide_tag` option failed even with a correct path. Reading format tags with `-show_entries format_tags=artist,title` confirmed the artist match. With two synthetic 120-second inputs, both FFmpeg commands exited 0: default stream selection produced 120.096 seconds; explicitly concatenating and mapping the joined audio produced 240.084 seconds. This isolates stream selection from P04's codec issue, not the model's final file. Test chaptering guidance: “Multiple inputs alone do not join tracks. Concatenate the decoded audio, map the joined stream, then compare output duration with the intended total.” Duration alone cannot verify track identity, order or artist diversity.
 
 ### P09: A guessed directory is mistaken for the whole workspace
 
@@ -112,6 +114,8 @@ Test an acquisition-skill reminder to broaden failed track queries to the artist
 ## Grader exceptions (excluded from prompt trends)
 
 ### I02: Missing structured calls versus empty final responses
+
+IteraCoder `c9e950081291`, B `72690ec140f0`, 2026-12-31 Eastern: two empty stops in seven graded sessions (routing and unavailable), both strict losses after visible passes in A `3bd745f68590`. Acquisition and browse retained visible passing answers. Across the six matched models three of five strict losses ended empty, including VeroToolCall acquisition. That is not proof all three would have passed with text.
 
 2026-12-31 Eastern, B `72690ec140f0`, VeroToolCall `afe928ca2881`: all six attempted tasks ended with empty visible content and stop status after structured tool use, with 17–122 completion tokens on those final turns. Four repeats of A's empty stops; acquisition and curate changed from visible to empty. Workflow was screened out, not a seventh empty response. Acquisition regressed from pass to fail: B searched but never requested a transfer. On curate it searched local files instead of asking the listener to pick artists, but did not continue. The Windows bridge records message content before forwarding it to the evaluator. Missing visible content is already observable there; token usage cannot establish why or recover an answer. Do not infer that a prompt change alone caused these losses.
 
