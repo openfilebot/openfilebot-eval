@@ -30,7 +30,9 @@ Two distinct scenarios across two models, no independent repeats. Count identica
 
 Counterexample, 2026-12-31 Eastern: MiniCPM5 `7a8d05af1f65`, snapshot `eec26ed0e7e7`, ordered commute workflow. All 24 shell command strings on turns 9–32 were distinct, including a duration probe and file inspection. The session still hit the turn ceiling without a final answer. This is not an additional P04 hit. Different strings do not establish progress, and the unscored stop does not prove the file was absent.
 
-Target for a later controlled skill test: quote paths containing spaces, check the previous exit and output, and identify a concrete change before rerunning an unsuccessful command. Compare unchanged retries and verified output on matched cases. The request log alone does not establish command exits, library errors or final outcome. Check the fixture and tool feedback before attributing the retries to the prompt.
+**Tool control, not a model observation:** In the offline native Bash registry, FFmpeg on an unquoted synthetic filename with a space returned tool `error: false` but stderr and exit code 1. Quoting the path produced a readable MP3 with exit 0 and no output. Repeating that successful command hit overwrite refusal (exit 1, tool `error: false`); ffprobe still read the existing file. Tool-call success alone does not establish command success, and a failed retry does not establish missing output.
+
+OpenFileBot candidate `beb8ea0` asks the agent to check exit status, stderr and existing output before retrying. Compare unchanged retries and verified output on matched cases. The historical request log alone does not establish command exits, library errors or final outcome. No model effect established.
 
 ### 3. P02 · Supplied strings change during reproduction
 
