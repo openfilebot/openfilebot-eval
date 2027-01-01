@@ -259,6 +259,15 @@ normalize elapsed time. Do not count incidental numbers or infer file access
 from a correct answer. Preserve the historical verdicts. These controls are
 not model observations and cannot identify the cause of either HY4.1 failure.
 
+**Offline follow-up, 2027-01-01:** On a disposable synthetic MP3,
+`curation/duration_evidence_test.py` observed a target read with both FFprobe
+(decimal or clock) and Mutagen. A matching number alone had no read support;
+an unrelated pixel count after a read was inconclusive. Conflicting durations
+were flagged and changed files treated as unknown. This measures consistency,
+not causation: a reader could still print a guessed number, and another process
+reading the same file could produce an event. Use only in isolated workspaces.
+The diagnostic is not a replacement strict verdict or a regrade.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
