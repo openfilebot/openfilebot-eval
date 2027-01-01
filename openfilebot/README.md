@@ -4,6 +4,8 @@ See [Prompt findings](PROMPT_FINDINGS.md) for recurring symptoms, possible share
 
 The local Harold pilot runs in `openfilebot-eval-dev` using the checkout mounted at `/repo/openfilebot`. All seven tasks are development diagnostics for one shared case family. None is an independent holdout. Keep the separate paid campaign stopped.
 
+Before comparing new prompts, pass the combined metadata manifest to `auditSplits(plan)` in `curation/split-audit.mjs`. Use `dev` for prompt tuning, `validation` for aggregate candidate selection and `holdout` for a frozen comparison. Retire any family used for detailed diagnosis to development and replace it before the next comparison. The audit rejects shared family, asset or source identifiers across splits. It cannot detect undisclosed reuse, prove blindness or establish sample size. No validation or blind workflow set ships with this check. Run `node curation/split-audit.test.mjs` offline for synthetic controls.
+
 ## Independent step controls
 
 For the isolated, operator-launched HY4.1 Flash comparison, see [HY4.1 runbook](HY_FLASH.md). The default checkout does not select the revised playbook.
