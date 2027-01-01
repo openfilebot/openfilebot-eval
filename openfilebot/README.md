@@ -8,6 +8,8 @@ Before comparing new prompts, pass the combined metadata manifest to `auditSplit
 
 ## Independent step controls
 
+Run `/usr/bin/python3 -B curation/tempo-brief.test.py` from the evaluation container's `/repo/openfilebot` directory for the offline warm-up mix control. The brief calls for three distinct full tracks totaling one minute, strictly increasing in BPM, in a single chaptered MP3 with artwork. The minute describes the music, not a response deadline. Two of 60 distinct ordered triples satisfy the brief. The test checks source tags, renders both valid choices and targeted counterexamples, and withholds musical credit when decoded identity is unknown. The renderer is test-only, not an agent tool. This synthetic development exercise is outside the seven workflows; it is neither a blind holdout nor a listener assessment.
+
 For the isolated, operator-launched HY4.1 Flash comparison, see [HY4.1 runbook](HY_FLASH.md). The default checkout does not select the revised playbook.
 
 Run `wslc exec -w /repo/openfilebot openfilebot-eval-dev node curation/steps.test.mjs` from Windows. This is a separate offline development suite, **not a model run**. It uses scripted responses through the installed DSH loop, native plugin definitions, controlled service clients and disposable synthetic files. It neither submits requests to LM Studio nor changes the seven-task queue. The installed playbook is not necessarily the latest production checkout. Do not label these controls as evidence for a prompt candidate.
