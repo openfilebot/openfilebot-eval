@@ -10,7 +10,7 @@ export function wilson(k,n){
   return [Math.max(0,mid-half),Math.min(1,mid+half)]
 }
 // Human-authored identifiers, not file paths. Preserve original labels in evidence.
-const canonical=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase():''
+export const canonical=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase():''
 export function reliability(manifest,rows){
   const tasks=new Map(),splits=new Map(),held=new Set(),heldAssets=new Set(),done=new Set()
   const families=new Set()
