@@ -280,6 +280,18 @@ failed as expected. This is one reporting-rule defect, not evidence about the
 hosted answer. Keep completion and file integrity distinct from report accuracy;
 do not train Harold to avoid truthful descriptions or revise historical grades.
 
+### Routing: distinguish finding a release from naming the right result
+
+2027-01-01, synthetic controls in `curation/claims.test.mjs`, frozen grading
+source 6e8ff60. With the same returned editions, a correct FLAC seeder count
+attributed to the MP3 result passed the strict heuristic. Naming the correct
+row also passed. Conversely, accurately distinguishing a seeded FLAC from
+an unseeded one failed the heuristic. The offline report now flags explicit
+claim conflicts for review instead of independently crediting objective and
+reporting success. Strict and retrieval verdicts are unchanged. Missing page
+evidence does not prove a conflict. These controls do not identify which
+conditions failed in HY4.1's routing case.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.

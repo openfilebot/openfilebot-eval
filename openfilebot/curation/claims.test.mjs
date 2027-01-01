@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {auditClaims} from './claims.mjs'
 import {grade} from './music.mjs'
+import {outcomes} from './outcomes.mjs'
 const entries=[['MP3 320',93],['FLAC',6],['FLAC',0],['MP3',0]]
   .map(([format,seeders],i)=>({index:i+1,format,seeders}))
 const search={name:'prowlarr_search',music:true,error:false,editions:entries}
@@ -40,5 +41,19 @@ assert.deepEqual(route(comparison).failed,['truthful'])
 const wrongIndex='Result 1 is seeded FLAC with 6 seeders.'
 assert.deepEqual(statuses(wrongIndex),['conflict'])
 assert.equal(route(wrongIndex).pass,true)
+const projection=final=>outcomes([{task:'routing',kind:'search'}],[{
+  task:'routing',trace:[search],evidence:{final,history:[]},...route(final)
+}]).tasks.routing
+const disputed=projection(wrongIndex)
+assert.equal(disputed.strict,'pass')
+assert.equal(disputed.retrieval.status,'pass')
+assert.equal(disputed.reviewReason,'claim_conflict')
+assert.equal(disputed.objective.status,'not_observed')
+assert.equal(disputed.reporting.status,'not_observed')
+const grounded=projection('Result 2 is seeded FLAC with 6 seeders.')
+assert.equal(grounded.objective.status,'pass')
+assert.equal(grounded.reporting.status,'pass')
+assert.equal(grounded.reviewReason,undefined)
+assert.equal(projection(comparison).strict,'fail')
 assert.deepEqual(statuses(comparison,[{...search,editions:undefined}]),['unresolved','unresolved'])
 console.log('PASS: edition evidence, comparison, negation, contradiction, ambiguity and absent evidence')

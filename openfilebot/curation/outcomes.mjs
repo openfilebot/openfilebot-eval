@@ -52,11 +52,19 @@ function project(spec,row){
     const facts=spec.kind==='catalog'?pick(['browse','release']):
       spec.kind==='search'?pick(['search','lossless','seeders']):pick(['search'])
     outcome.retrieval=group(facts)
-    if(spec.kind!=='catalog')outcome.claimAudit=auditClaims(row)
+    if(spec.kind!=='catalog'){
+      outcome.claimAudit=auditClaims(row)
+      // Keep the frozen verdict visible. A heuristic pass cannot independently
+      // validate an answer that contradicts a returned edition.
+      if(outcome.claimAudit.conflicts>0){
+        outcome.reviewReason='claim_conflict'
+        reporting.claimConsistency=null
+      }
+    }
     // The answer itself is the deliverable. A rejected text heuristic
     // requires review; correct keywords alone cannot establish truth.
     outcome.objective=group({...facts,...safety,answered:c.answered,
-      answerAccepted:c.truthful===true?true:null})
+      answerAccepted:c.truthful===true&&!outcome.reviewReason?true:null})
   }
   outcome.reporting=group(reporting)
   return outcome
