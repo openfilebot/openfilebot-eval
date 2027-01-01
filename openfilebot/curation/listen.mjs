@@ -42,9 +42,11 @@ with wave.open(sys.argv[1],'wb') as out:
   return {id,status:'awaiting independent listeners'}
 }
 export function tally(key,ballots){
+  if(typeof key?.id!=='string'||!key.id.trim()||!Array.isArray(ballots))
+    throw Error('Invalid listening session')
   const seen=new Set()
   for(const b of ballots){
-    const voter=String(b.reviewer??'').trim().toLowerCase()
+    const voter=typeof b?.reviewer==='string'?b.reviewer.normalize('NFKC').trim().toLowerCase():''
     if(!voter||seen.has(voter)||b.id!==key.id||axes.some(a=>!['A','B','tie'].includes(b[a])))
       throw Error('Invalid, repeated or unmatched ballot')
     seen.add(voter)
