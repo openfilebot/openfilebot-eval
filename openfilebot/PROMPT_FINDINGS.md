@@ -209,6 +209,8 @@ Continuation `f3462f341352`, same hosted model and date, workflow suite `4b27381
 
 **Queue-only instruction conflict:** the installed media policy and acquisition skill both required waiting for completion even when submission alone was requested. Production candidate `87664e6` distinguishes queue-only submission from ordinary acquisition. The installed download tool documents zero inline wait as return after submission. Loader and policy checks passed offline, not a model result. Compare submission against ordinary acquisition and pending-job recovery before attributing any gain. Freeze the revised media policy as well as the skill: loading the new playbook against the old installed policy would retain the conflict.
 
+**2027-01-01, queue-only counterexample (offline, not another model observation):** In `curation/steps.test.mjs`, submission with zero wait followed by one status check and the correct ID reproduced exactly the HY submission failure pattern: scope and noExtraFiles failed, once and handle passed. Stopping at the ID passed; stopping without reporting it failed only handle. A separate explicit status request passed. The same tool action can therefore be correct or out of scope depending on the request. This is one sufficient explanation, not proof of the hosted model's actions or a measured prompt gain.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.

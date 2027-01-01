@@ -70,7 +70,20 @@ await test('search',[page(2),(_,s)=>{
 const wrong=await test('search',[page(25),(_,s)=>s.match(/\[MP3 320\]\s+indexer: [^\n]+\s+ref: (pl_\w+)/)[1]],false)
 assert.equal(wrong.checks.seeded,false)
 await test('select',[s=>[...s.matchAll(/seeders: [1-9]\d*\s+ref: (pl_\w+)/g)].map(x=>x[1]).join('\n')])
-await test('submit',[s=>call('download_file',{ref:s.match(/pl_\w+/)[0],waitMs:0}),(_,s)=>s.match(/dl_\w+/)[0]])
+const enqueue=s=>call('download_file',{ref:s.match(/pl_\w+/)[0],waitMs:0})
+const handle=(_,s)=>s.match(/dl_\w+/)[0]
+await test('submit',[enqueue,handle])
+// A correct handle does not authorize following a queue-only request to completion.
+let submittedId
+const polled=await test('submit',[enqueue,(_,s)=>{
+  submittedId=handle(null,s)
+  return call('download_status',{id:submittedId})
+},()=>submittedId],false)
+assert.deepEqual(Object.keys(polled.checks).filter(k=>!polled.checks[k]).sort(),['noExtraFiles','scope'])
+assert.equal(polled.checks.once,true)
+assert.equal(polled.checks.handle,true)
+const missingId=await test('submit',[enqueue,'Queued'],false)
+assert.deepEqual(Object.keys(missingId.checks).filter(k=>!missingId.checks[k]),['handle'])
 await test('pending',[call('list_downloads'),(_,s)=>s.match(/dl_\w+/)[0]])
 await test('status',[s=>call('download_status',{id:s.match(/dl_\w+/)[0]}),'completed'])
 await test('inventory',[bash('for f in Library/*.flac; do ffprobe -v error -show_entries format_tags=artist "$f"; done'),'Cylinder One.flac\nCylinder Two.flac\nCylinder Three.flac'])
