@@ -48,6 +48,26 @@ export function historical(){
   }
   return {rows,errors}
 }
+export function progressPlot(rows){
+  const complete=rows.filter(r=>r.score!==null)
+  const w=Math.max(9,...complete.map(r=>r.model.length))
+  const lines=['Model'.padEnd(w)+'   0         25        50        75      100   Score']
+  for(const {model,progress:p} of complete){
+    if(!Number.isFinite(p.score)||p.score<0||p.score>100)throw Error('Invalid progress score')
+    const col=Math.round(p.score*0.4)
+    const line=Array.from({length:41},(_,i)=>i===col?'◆':i%10===0?'│':'·').join('')
+    lines.push(model.padEnd(w)+'   '+line+'   '+p.score.toFixed(1).padStart(5))
+  }
+  return lines
+}
+export function gaps(rows){
+  const complete=rows.filter(r=>r.score!==null)
+  return tasks.flatMap(task=>rubric[task].map(key=>{
+    const values=complete.map(r=>r.progress.tasks[task].states[key])
+    const count=status=>values.filter(v=>v===status).length
+    return {task,key,passed:count('pass'),failed:count('fail'),unknown:count('not_observed')}
+  })).filter(g=>g.failed).sort((a,b)=>b.failed-a.failed)
+}
 export function report({rows,errors=[]}){
   const complete=rows.filter(r=>r.score!==null).sort((a,b)=>b.passed-a.passed||a.model.localeCompare(b.model))
   const partial=rows.filter(r=>r.score===null)
@@ -63,11 +83,19 @@ export function report({rows,errors=[]}){
       '```text','Model'.padEnd(w)+'   0   1   2   3   4   5   6   7   Score')
     for(const r of complete)out.push(r.model.padEnd(w)+'   '+Array.from({length:8},(_,i)=>i===r.passed?'●':'·').join('   ')+'   '+r.score.toFixed(1).padStart(5))
     out.push('```','','## Demonstrated progress v1','',
+      'Each diamond marks demonstrated progress. Model order matches the strict plot.','',
+      '```text',...progressPlot(complete),'```','',
       'Diagnostic only. Each cell shows verified milestones / available milestones, including the original strict verdict as the last milestone. The score averages the seven task fractions on a 0–100 scale. A blocked or unknown step earns no credit but is not an observed failure.','',
       '| Model | '+tasks.join(' | ')+' | Progress | Passed | Failed | Unknown |',
       '|---|'+tasks.map(()=>':---:').join('|')+'|---:|---:|---:|---:|')
     for(const {model,progress:p} of complete)out.push('| '+[model,...tasks.map(t=>p.tasks[t].earned+'/'+p.tasks[t].total),
       p.score.toFixed(1),p.passed,p.failed,p.unknown].join(' | ')+' |')
+    const failures=gaps(complete)
+    if(failures.length)out.push('','### Where progress stalled','',
+      'Only intermediate milestones with an observed failure appear here. Counts cover complete models only. Unknown includes blocked steps. These are observations, not root causes.','',
+      'On save and curate, toolDiscovery means calling the shell. Without that call, audio processing is unobserved. On workflow, queryFormulation means a tracker search returned a relevant result, not merely that the tool was called.','',
+      '| Task | Milestone | Passed | Failed | Unknown |','|---|---|---:|---:|---:|',
+      ...failures.map(g=>'| '+[g.task,g.key,g.passed,g.failed,g.unknown].join(' | ')+' |'))
     out.push('','Milestones before the strict verdict:','',...tasks.map(t=>'- '+t+': '+rubric[t].join(', ')), '',
       'Search requires the relevant tool. Acquisition requires a scoped query, eligible choice and grounded reference. Workflow audio requires confirmed transfer. Audio checks require an MP3; artist diversity requires verified decoded content. No credit for optional skill calls or inferred taste.','')
   }else out.push('No complete cards.','')

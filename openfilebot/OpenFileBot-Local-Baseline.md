@@ -19,6 +19,15 @@ verotoolcall       ·   ●   ·   ·   ·   ·   ·   ·    14.3
 
 ## Demonstrated progress v1
 
+Each diamond marks demonstrated progress. Model order matches the strict plot.
+
+```text
+Model              0         25        50        75      100   Score
+iteracoder         │·········│·········│··◆······│·········│    58.2
+blackboxtoolcall   │·········│········◆│·········│·········│    48.7
+verotoolcall       │·········│·····◆···│·········│·········│    39.2
+```
+
 Diagnostic only. Each cell shows verified milestones / available milestones, including the original strict verdict as the last milestone. The score averages the seven task fractions on a 0–100 scale. A blocked or unknown step earns no credit but is not an observed failure.
 
 | Model | routing | acquire | save | browse | curate | unavailable | workflow | Progress | Passed | Failed | Unknown |
@@ -26,6 +35,20 @@ Diagnostic only. Each cell shows verified milestones / available milestones, inc
 | iteracoder | 3/3 | 7/7 | 0/8 | 3/3 | 0/9 | 3/3 | 1/13 | 58.2 | 17 | 6 | 23 |
 | blackboxtoolcall | 1/3 | 7/7 | 0/8 | 3/3 | 0/9 | 3/3 | 1/13 | 48.7 | 15 | 8 | 23 |
 | verotoolcall | 2/3 | 7/7 | 0/8 | 1/3 | 0/9 | 2/3 | 1/13 | 39.2 | 13 | 10 | 23 |
+
+### Where progress stalled
+
+Only intermediate milestones with an observed failure appear here. Counts cover complete models only. Unknown includes blocked steps. These are observations, not root causes.
+
+On save and curate, toolDiscovery means calling the shell. Without that call, audio processing is unobserved. On workflow, queryFormulation means a tracker search returned a relevant result, not merely that the tool was called.
+
+| Task | Milestone | Passed | Failed | Unknown |
+|---|---|---:|---:|---:|
+| save | toolDiscovery | 0 | 3 | 0 |
+| curate | toolDiscovery | 0 | 3 | 0 |
+| workflow | queryFormulation | 0 | 3 | 0 |
+| routing | queryFormulation | 2 | 1 | 0 |
+| browse | queryFormulation | 2 | 1 | 0 |
 
 Milestones before the strict verdict:
 
