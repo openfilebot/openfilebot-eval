@@ -4,14 +4,17 @@ import {execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,existsSync,rmSync,writeFileSync} from 'node:fs'
 import {sequence} from './hy.mjs'
 import {registry,harold} from './native-tools.mjs'
+import {project} from './music-projection.mjs'
 import {createHash} from 'node:crypto'
 import {save} from './runtime.mjs'
 const json=p=>JSON.parse(readFileSync(p,'utf8'))
 assert.ok(existsSync('CAMPAIGN_STOP')&&!existsSync('results'))
+const projected=project(harold)
+assert.throws(()=>project({...harold,domainMdPath:null}),/Unpinned/)
 const clean={PATH:'/usr/local/bin:/usr/bin:/bin',HOME:'/tmp',DSH_TELEMETRY_DISABLED:'1'}
-const baseline=execFileSync(process.execPath,['--input-type=module','-e',
-  "import {scoreDir} from './curation/native.mjs';console.log(scoreDir)"],{env:clean,encoding:'utf8'})
-assert.equal(baseline.trim(),'results/native-a6138bf0aa966c88')
+// A missing override must never silently evaluate the installed persona.
+assert.throws(()=>execFileSync(process.execPath,['--input-type=module','-e',
+  "import './curation/native.mjs'"],{env:clean,stdio:'pipe'}),/Unpinned music playbook/)
 const staged=execFileSync(process.execPath,['--input-type=module','-e',
   "import {scoreDir} from './curation/native.mjs';console.log(scoreDir)"],{
   env:{...clean,HAROLD_BOT_MD:harold.botMdPath},encoding:'utf8'})
@@ -28,7 +31,8 @@ try{
     assert.ok(!signal.aborted&&!inFlight)
     inFlight=true
     assert.equal(input.model,'tencent/hy4.1-flash')
-    assert.ok(input.messages.some(m=>m.role==='system'&&m.content.includes(harold.soul.trim())))
+    assert.ok(input.messages.some(m=>m.role==='system'&&m.content.includes(projected)&&
+      m.content.includes('Do not publish, sign, upload or spend funds.')))
     assert.ok(input.tools.some(t=>t.function.name==='prowlarr_search'))
     assert.ok(!input.messages.some(m=>m.hostEvent))
     requests++

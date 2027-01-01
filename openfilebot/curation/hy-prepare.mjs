@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {evaluator} from './prompt-snapshot.mjs'
+import {stageMusic} from './stage-music.mjs'
 const music=process.argv[2]
 if(process.argv.length!==3||!/^[a-f0-9]{40}$/.test(music))throw Error('Supply frozen music commit SHA')
 const controls='427e8f99ec7b21fa9cfee12579577e64fa5c38f8'
@@ -11,10 +12,7 @@ const git=(repo,revision,path)=>execFileSync('git',['-C',repo,'show',revision+':
 for(const name of 'music.json music.mjs capabilities.mjs interpret.mjs coverage.mjs reserve.mjs reliability.mjs loop.mjs native.mjs native-tools.mjs native-audio.py confine.py mp3.py openrouter.mjs package.json package-lock.json runtime.mjs transport.mjs'.split(' '))
   files['curation/'+name]=git('.',evaluator,'openfilebot/curation/'+name)
 for(const name of ['steps.mjs','steps.test.mjs'])files['curation/'+name]=git('.',controls,'openfilebot/curation/'+name)
-for(const name of ['bot.md',...['acquisition','chaptering','release-gating','wallet-ops'].map(x=>'skills/'+x+'/SKILL.md')]){
-  const path='playbooks/music/'+name
-  files[path]=git('../../openfilebot',music,path)
-}
+stageMusic(files,music)
 for(const name of ['hy.mjs','hy.test.mjs','hy-once.mjs','turn-summary.mjs'])files['curation/'+name]=Buffer.from(readFileSync('curation/'+name,'utf8').replaceAll('\r\n','\n'))
 const hashes=Object.fromEntries(Object.entries(files).map(([p,b])=>[p,createHash('sha256').update(b).digest('hex')]))
 const digest=createHash('sha256').update(JSON.stringify(hashes)).digest('hex')
