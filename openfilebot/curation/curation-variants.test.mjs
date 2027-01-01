@@ -44,5 +44,7 @@ try{
     }))
   }
   assert.deepEqual(orders[0],orders[1].reverse())
+  execFileSync('/usr/bin/python3',['-B','curation/variant-audio.test.py',root+'/opaque'],
+    {input:JSON.stringify(variant(1,'opaque')),stdio:['pipe','inherit','inherit']})
 }finally{rmSync(root,{recursive:true,force:true})}
 console.log('PASS: 30 seeds x 3 layouts, one dev family; verified reversed FLAC metadata order')

@@ -105,6 +105,8 @@ Use a new directory for each brief. Give listeners only the blind subdirectory. 
 
 ## Offline checks
 
+The curation variant test also renders MP3s from one balanced synthetic library. All eight cross-artist orders must pass. A technically valid same-artist pair fails the brief. Swapped audio and an equal-duration substitution must fail decoded identity even with matching chapter tags. When audio identity cannot be verified, artist coverage is unknown. These controls test the artifact verifier, not listener preference, production prompt uptake or generalization.
+
 Run `node curation/curation-variants.test.mjs` in the evaluation container to check deterministic local-library variations of the existing curation brief. Each seed has four synthetic tracks, two artists and multiple valid ordered pairs. The plain layout uses title filenames. Opaque and reversed use identical numbered filenames with opposite track assignments to test position dependence. The test verifies metadata and duration with FFprobe. All variants belong to one development family, not independent holdouts. They do not enter the seven-task queue or change its scores.
 
 From Windows, run `node curation/acquisition-pair.test.mjs` to verify the queue-only change. It loads the policy paragraph and music playbook together from each production revision (`ac9cf98` and `87664e6`) with the same pinned evaluator (`4aabe91`) in temporary WSLC directories. Both copies read their own policy rather than the installed one. The check rejects mixed revisions, verifies the actual acquisition skill response, and checks distinct workflow and step fingerprints. These are offline test identities, not historical campaign scores or a launch procedure.
