@@ -203,6 +203,8 @@ Continuation `f3462f341352`, same hosted model and date, workflow suite `4b27381
 
 **Offline controls, not model observations:** a submission with `waitMs: 0` left the synthetic job queued with zero files. Checking status on a separately seeded queued job completed it with three files. This rules out inevitable file creation on the tested submission path, not other wait settings. The development verifier now records `exactFormat` and `decisionCorrect` separately; a bare decision with a period or exclamation mark can be recognized without passing strict grading. Prose and questions leave the decision unknown. Historical snapshots lack these fields and cannot be reclassified.
 
+**Queue-only instruction conflict:** the installed media policy and acquisition skill both required waiting for completion even when submission alone was requested. Production candidate `87664e6` distinguishes queue-only submission from ordinary acquisition. The installed download tool documents zero inline wait as return after submission. Loader and policy checks passed offline, not a model result. Compare submission against ordinary acquisition and pending-job recovery before attributing any gain. Freeze the revised media policy as well as the skill: loading the new playbook against the old installed policy would retain the conflict.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
