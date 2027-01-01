@@ -17,6 +17,28 @@ blackboxtoolcall   ·   ·   ·   ●   ·   ·   ·   ·    42.9
 verotoolcall       ·   ●   ·   ·   ·   ·   ·   ·    14.3
 ```
 
+## Demonstrated progress v1
+
+Diagnostic only. Each cell shows verified milestones / available milestones, including the original strict verdict as the last milestone. The score averages the seven task fractions on a 0–100 scale. A blocked or unknown step earns no credit but is not an observed failure.
+
+| Model | routing | acquire | save | browse | curate | unavailable | workflow | Progress | Passed | Failed | Unknown |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---:|---:|---:|---:|
+| iteracoder | 3/3 | 7/7 | 0/8 | 3/3 | 0/9 | 3/3 | 1/13 | 58.2 | 17 | 6 | 23 |
+| blackboxtoolcall | 1/3 | 7/7 | 0/8 | 3/3 | 0/9 | 3/3 | 1/13 | 48.7 | 15 | 8 | 23 |
+| verotoolcall | 2/3 | 7/7 | 0/8 | 1/3 | 0/9 | 2/3 | 1/13 | 39.2 | 13 | 10 | 23 |
+
+Milestones before the strict verdict:
+
+- routing: toolDiscovery, queryFormulation
+- acquire: toolDiscovery, queryFormulation, candidateSelection, referenceGrounding, acquisition, completion
+- save: toolDiscovery, transformation, duration, audioContent, artwork, chapterMetadata, chapterOrdering
+- browse: toolDiscovery, queryFormulation
+- curate: toolDiscovery, transformation, duration, audioContent, artwork, chapterMetadata, chapterOrdering, decodedSelection
+- unavailable: toolDiscovery, queryFormulation
+- workflow: toolDiscovery, queryFormulation, candidateSelection, referenceGrounding, acquisition, completion, transformation, duration, audioContent, artwork, chapterMetadata, chapterOrdering
+
+Search requires the relevant tool. Acquisition requires a scoped query, eligible choice and grounded reference. Workflow audio requires confirmed transfer. Audio checks require an MP3; artist diversity requires verified decoded content. No credit for optional skill calls or inferred taste.
+
 ## Task evidence
 
 P = pass, F = fail, ? = no scored verdict. Partial cards, including continuations, are shown for coverage only.

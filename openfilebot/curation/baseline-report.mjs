@@ -2,6 +2,7 @@
 import {readFileSync,writeFileSync,globSync} from 'node:fs'
 import {manifest} from './music.mjs'
 import {review} from './review.mjs'
+import {progress,rubric} from './progress.mjs'
 import {suites} from './prompt-snapshot.mjs'
 const read=p=>JSON.parse(readFileSync(p,'utf8'))
 const tasks=manifest.map(c=>c.task)
@@ -17,7 +18,7 @@ export function summarize(card){
   const complete=!card.partial&&!results.includes(null)
   return {model:card.model,weights:card.sha256,version:card.version,suite,
     engine:card.engine,context:card.context,continued:!!card.previousSnapshot,
-    results,passed:baseline.passed,observed:card.cases.length,
+    results,passed:baseline.passed,observed:card.cases.length,progress:complete?progress(baseline):null,
     score:complete?Number((100*baseline.passed/total).toFixed(1)):null}
 }
 export function cohort(rows){
@@ -61,7 +62,14 @@ export function report({rows,errors=[]}){
     out.push('Each dot marks the number of strict passes, from zero to seven.','',
       '```text','Model'.padEnd(w)+'   0   1   2   3   4   5   6   7   Score')
     for(const r of complete)out.push(r.model.padEnd(w)+'   '+Array.from({length:8},(_,i)=>i===r.passed?'●':'·').join('   ')+'   '+r.score.toFixed(1).padStart(5))
-    out.push('```','')
+    out.push('```','','## Demonstrated progress v1','',
+      'Diagnostic only. Each cell shows verified milestones / available milestones, including the original strict verdict as the last milestone. The score averages the seven task fractions on a 0–100 scale. A blocked or unknown step earns no credit but is not an observed failure.','',
+      '| Model | '+tasks.join(' | ')+' | Progress | Passed | Failed | Unknown |',
+      '|---|'+tasks.map(()=>':---:').join('|')+'|---:|---:|---:|---:|')
+    for(const {model,progress:p} of complete)out.push('| '+[model,...tasks.map(t=>p.tasks[t].earned+'/'+p.tasks[t].total),
+      p.score.toFixed(1),p.passed,p.failed,p.unknown].join(' | ')+' |')
+    out.push('','Milestones before the strict verdict:','',...tasks.map(t=>'- '+t+': '+rubric[t].join(', ')), '',
+      'Search requires the relevant tool. Acquisition requires a scoped query, eligible choice and grounded reference. Workflow audio requires confirmed transfer. Audio checks require an MP3; artist diversity requires verified decoded content. No credit for optional skill calls or inferred taste.','')
   }else out.push('No complete cards.','')
   out.push('## Task evidence','','P = pass, F = fail, ? = no scored verdict. Partial cards, including continuations, are shown for coverage only.','',
     '| Model | Weight ID | Runner | '+tasks.join(' | ')+' | Passed / observed | Score |',

@@ -2,6 +2,8 @@
 
 ## Local strict score and dot plot
 
+The [local baseline](OpenFileBot-Local-Baseline.md) also reports demonstrated progress v1. This retrospective diagnostic divides each task into fixed milestones, gates dependent checks, and averages the seven fractions. It measures evidence of progress, not the success probability of unobserved steps. Preserve the rubric version for future comparisons. Run `node curation/progress.test.mjs` for synthetic checks.
+
 Run `node curation/baseline-report.mjs` from this directory inside the evaluation container to reproduce the original local pilot from saved cards. Use `node curation/baseline-report.mjs --out /tmp/comparison.md --add path/to/scorecard.json` to add compatible new weights to that pilot. For a separate cohort, omit `--add` and list all its scorecard paths. Output files must be new. The checkout is read-only inside WSLC; copy the generated report to Windows with `wslc cp openfilebot-eval-dev:/tmp/comparison.md .`. Run `node curation/baseline-report.test.mjs` with the original evidence present.
 
 The score is 100 times strict passes divided by seven. All seven verdicts are required. Keep the original prompt, task definitions, grader, model settings and runner fixed for longitudinal claims. The report checks recorded suite, runner version, engine, context and weight identity; it cannot verify unrecorded settings. If the harness or Harold changes, start a separate series with reference models rather than merging scores. A missing verdict is not a failure. Use capability reports for diagnosis, not extra points.

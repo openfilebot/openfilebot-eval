@@ -5,6 +5,8 @@ import {historical,cohort,report,summarize} from './baseline-report.mjs'
 const data=historical(),complete=data.rows.filter(r=>r.score!==null)
 assert.deepEqual(complete.map(r=>r.score).sort((a,b)=>a-b),[14.3,42.9,57.1])
 assert.equal(data.rows.length-complete.length,5)
+assert.ok(data.rows.filter(r=>r.score===null).every(r=>r.progress===null))
+for(const {progress:p} of complete)assert.equal(p.passed+p.failed+p.unknown,46)
 assert.equal(data.errors.length,4)
 const md=report(data)
 assert.equal(md.match(/●/g).length,3)
