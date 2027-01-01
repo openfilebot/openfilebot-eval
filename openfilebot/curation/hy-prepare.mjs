@@ -5,7 +5,8 @@ import {createHash} from 'node:crypto'
 import {evaluator} from './prompt-snapshot.mjs'
 import {stageMusic} from './stage-music.mjs'
 const music=process.argv[2]
-if(process.argv.length!==3||!/^[a-f0-9]{40}$/.test(music))throw Error('Supply frozen music commit SHA')
+const manual=process.argv.length===4&&process.argv[3]==='--manual'
+if((!manual&&process.argv.length!==3)||!/^[a-f0-9]{40}$/.test(music))throw Error('Supply frozen music commit SHA')
 const controls='427e8f99ec7b21fa9cfee12579577e64fa5c38f8'
 const files={}
 const git=(repo,revision,path)=>execFileSync('git',['-C',repo,'show',revision+':'+path])
@@ -14,6 +15,10 @@ for(const name of 'local.mjs music.json music.mjs capabilities.mjs interpret.mjs
 for(const name of ['steps.mjs','steps.test.mjs'])files['curation/'+name]=git('.',controls,'openfilebot/curation/'+name)
 stageMusic(files,music)
 for(const name of ['hy.mjs','hy.test.mjs','hy-once.mjs','turn-summary.mjs'])files['curation/'+name]=Buffer.from(readFileSync('curation/'+name,'utf8').replaceAll('\r\n','\n'))
+if(manual){
+  files['curation/hy-manual.mjs']=Buffer.from(readFileSync('curation/hy-manual.mjs','utf8').replaceAll('\r\n','\n'))
+  files['curation/hy.mjs']=Buffer.concat([files['curation/hy.mjs'],Buffer.from('\nexport {runVerified,identity,harold,until}\n')])
+}
 const hashes=Object.fromEntries(Object.entries(files).map(([p,b])=>[p,createHash('sha256').update(b).digest('hex')]))
 const digest=createHash('sha256').update(JSON.stringify(hashes)).digest('hex')
 const dir='/data/ofb-hy-'+digest.slice(0,12)
