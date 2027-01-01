@@ -105,6 +105,8 @@ Use a new directory for each brief. Give listeners only the blind subdirectory. 
 
 ## Offline checks
 
+From Windows, run `node curation/acquisition-pair.test.mjs` to verify the queue-only change. It loads the policy paragraph and music playbook together from each production revision (`ac9cf98` and `87664e6`) with the same pinned evaluator (`4aabe91`) in temporary WSLC directories. Both copies read their own policy rather than the installed one. The check rejects mixed revisions, verifies the actual acquisition skill response, and checks distinct workflow and step fingerprints. These are offline test identities, not historical campaign scores or a launch procedure.
+
 From this directory in Windows PowerShell:
 
 ```powershell
