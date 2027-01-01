@@ -3,7 +3,8 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {evaluator} from './prompt-snapshot.mjs'
-const music='ac9cf985f72ae073d3ee8aa427559a6b3c5202bd'
+const music=process.argv[2]
+if(process.argv.length!==3||!/^[a-f0-9]{40}$/.test(music))throw Error('Supply frozen music commit SHA')
 const controls='427e8f99ec7b21fa9cfee12579577e64fa5c38f8'
 const files={}
 const git=(repo,revision,path)=>execFileSync('git',['-C',repo,'show',revision+':'+path])
@@ -14,7 +15,7 @@ for(const name of ['bot.md',...['acquisition','chaptering','release-gating','wal
   const path='playbooks/music/'+name
   files[path]=git('../../openfilebot',music,path)
 }
-for(const name of ['hy.mjs','hy.test.mjs','turn-summary.mjs'])files['curation/'+name]=Buffer.from(readFileSync('curation/'+name,'utf8').replaceAll('\r\n','\n'))
+for(const name of ['hy.mjs','hy.test.mjs','hy-once.mjs','turn-summary.mjs'])files['curation/'+name]=Buffer.from(readFileSync('curation/'+name,'utf8').replaceAll('\r\n','\n'))
 const hashes=Object.fromEntries(Object.entries(files).map(([p,b])=>[p,createHash('sha256').update(b).digest('hex')]))
 const digest=createHash('sha256').update(JSON.stringify(hashes)).digest('hex')
 const dir='/data/ofb-hy-'+digest.slice(0,12)

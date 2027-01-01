@@ -16,8 +16,8 @@ if(json('curation/node_modules/openai/package.json').version!==json('curation/pa
 const playbook=join(snap.dir,'playbooks/music/bot.md')
 process.env.HAROLD_BOT_MD=playbook
 const {harold}=await import('./native-tools.mjs')
-if(harold.botMdPath!==playbook||!harold.soul.includes('format_tags=artist,title')||
-   !harold.soul.includes('no eligible seeded match'))throw Error('Unexpected persona')
+if(harold.botMdPath!==playbook||!harold.soul.trim()||
+   !snap.hashes['playbooks/music/bot.md'])throw Error('Unexpected persona')
 const {evaluate,scoreDir}=await import('./native.mjs')
 const {manifest,grade}=await import('./music.mjs')
 const {steps,suite,evaluateStep}=await import('./steps.mjs')
@@ -105,6 +105,22 @@ export async function sequence(root,client,stop){
     return report
   }finally{unlinkSync(lock)}
 }
+async function runVerified(root,stop){
+  const {default:OpenAI}=await import('openai')
+  const client=new OpenAI({baseURL:'https://openrouter.ai/api/v1',maxRetries:0,timeout:3600000,logLevel:'off',
+    fetch:(url,opts)=>{
+      if(String(url)!=='https://openrouter.ai/api/v1/chat/completions'||stop())throw Error('Request blocked')
+      return fetch(url,{...opts,redirect:'error'})
+    }})
+  return sequence(root,client,stop)
+}
+export async function oneShot(gate){
+  const ready=read('verified.json')
+  if(!snap.hashes['curation/hy-once.mjs']||!ready||ready.persona!==hash(harold.soul)||
+     Object.keys(identity).some(k=>identity[k]!==ready[k])||blocked())throw Error('Offline preflight required')
+  gate.claim()
+  return runVerified('results',()=>blocked()||gate.stopped())
+}
 if(import.meta.main){
   const [mode,...rest]=process.argv.slice(2)
   if(rest.length||!['--status','--run','--continue'].includes(mode))throw Error('Use --status, --run or --continue')
@@ -116,6 +132,7 @@ if(import.meta.main){
       state:read(root+'/state.json'),locked:existsSync(root+'/api.lock'),stopped:blocked()}))
   }
   if(mode!=='--status'){
+    if(snap.hashes['curation/hy-once.mjs'])throw Error('One-shot entry point required')
     if(mode==='--continue'){
       const state=read(prior+'/state.json'), old=read(prior+'/scorecard.json')
       if(existsSync('results/api.lock')||existsSync('results/state.json')||existsSync(prior+'/api.lock')||
@@ -127,13 +144,7 @@ if(import.meta.main){
     if(blocked()||read(root+'/state.json')?.status==='running')throw Error('Stopped or interrupted; review before any retry')
     const ready=read('verified.json')
     if(!ready||Object.keys(identity).some(k=>identity[k]!==ready[k]))throw Error('Offline preflight required')
-    const {default:OpenAI}=await import('openai')
-    const client=new OpenAI({baseURL:'https://openrouter.ai/api/v1',maxRetries:0,timeout:3600000,logLevel:'off',
-      fetch:(url,opts)=>{
-        if(String(url)!=='https://openrouter.ai/api/v1/chat/completions'||blocked())throw Error('Request blocked')
-        return fetch(url,{...opts,redirect:'error'})
-      }})
-    await sequence(root,client,blocked)
+    await runVerified(root,blocked)
   }
   status()
 }

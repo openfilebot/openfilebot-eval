@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,existsSync,rmSync,writeFileSync} from 'node:fs'
 import {sequence} from './hy.mjs'
-import {registry} from './native-tools.mjs'
+import {registry,harold} from './native-tools.mjs'
+import {createHash} from 'node:crypto'
 import {save} from './runtime.mjs'
 const json=p=>JSON.parse(readFileSync(p,'utf8'))
 assert.ok(existsSync('CAMPAIGN_STOP')&&!existsSync('results'))
@@ -11,6 +12,9 @@ const clean={PATH:'/usr/local/bin:/usr/bin:/bin',HOME:'/tmp',DSH_TELEMETRY_DISAB
 const baseline=execFileSync(process.execPath,['--input-type=module','-e',
   "import {scoreDir} from './curation/native.mjs';console.log(scoreDir)"],{env:clean,encoding:'utf8'})
 assert.equal(baseline.trim(),'results/native-a6138bf0aa966c88')
+const staged=execFileSync(process.execPath,['--input-type=module','-e',
+  "import {scoreDir} from './curation/native.mjs';console.log(scoreDir)"],{
+  env:{...clean,HAROLD_BOT_MD:harold.botMdPath},encoding:'utf8'})
 const api=await registry('/nonexistent')
 for(const name of ['acquisition','chaptering']){
   const text=readFileSync('playbooks/music/skills/'+name+'/SKILL.md','utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/,'').trim()
@@ -24,7 +28,7 @@ try{
     assert.ok(!signal.aborted&&!inFlight)
     inFlight=true
     assert.equal(input.model,'tencent/hy4.1-flash')
-    assert.ok(input.messages.some(m=>m.role==='system'&&m.content.includes('format_tags=artist,title')))
+    assert.ok(input.messages.some(m=>m.role==='system'&&m.content.includes(harold.soul.trim())))
     assert.ok(input.tools.some(t=>t.function.name==='prowlarr_search'))
     assert.ok(!input.messages.some(m=>m.hostEvent))
     requests++
@@ -69,6 +73,7 @@ try{
   assert.equal(n,40)
   console.log('PASS: continuation only, 32-turn interruption unscored, eight later verdicts, no replay')
   const {snapshot,model,native,suite}=report
-  save('verified.json',{snapshot,model,native,suite})
+  assert.equal(staged.trim(),'results/native-'+native)
+  save('verified.json',{snapshot,model,native,suite,persona:createHash('sha256').update(harold.soul).digest('hex')})
   console.log('PASS: pinned baseline, loaded skills, 11 + 7 offline, stop, lock, checkpoint and replay guards')
 }finally{rmSync(root,{recursive:true,force:true})}
