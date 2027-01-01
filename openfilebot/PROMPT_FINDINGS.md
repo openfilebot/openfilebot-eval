@@ -117,7 +117,9 @@ Related but distinct, 2026-12-31 Eastern: BugioVision `b4948e7615b9`, snapshot `
 
 Same snapshot and date: IteraCoder `c9e950081291` also searched the track titles individually and called both albums, despite succeeding with the named album in acquisition. Two of three completed workflows reviewed on this snapshot explicitly misclassified tracks. VeroToolCall `afe928ca2881` broadened to the parent release and asked before acquiring an uncertain match; do not count that as the same mistake. Sagui found the parent release but its workflow was unfinished.
 
-Test an acquisition-skill reminder to broaden failed track queries to the artist's releases and verify track membership before claiming a match. Check both successful recovery and refusal to substitute unrelated releases. Do not encode the fixture album name.
+**Matched evidence, not additional runs:** On snapshot `3bd745f68590`, each of the three complete models above made two music tracker calls without tool errors in workflow. Neither call exposed any references. Their named-album acquisition calls each exposed four references, one healthy, and all three passed acquisition. Empty results alone do not establish a bad query or album misclassification. The fixture's restricted search vocabulary limits attribution.
+
+**Production skill candidate, not deployed:** OpenFileBot `a6527b1` replaces “check its parent album if needed” with an artist-only fallback after a track miss and requires evidence of track membership before downloading a parent release. Both loader paths passed offline. No behavioral gain established. On a future matched comparison, check whether a missed title leads to a scoped artist query, the correct release and one grounded transfer. A same-artist release without membership evidence must not trigger a transfer. If the fixture cannot establish membership, report that evidence gap separately.
 
 ## Grader exceptions (excluded from prompt trends)
 
