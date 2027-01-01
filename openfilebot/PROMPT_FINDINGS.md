@@ -121,6 +121,10 @@ Test an acquisition-skill reminder to broaden failed track queries to the artist
 
 ## Grader exceptions (excluded from prompt trends)
 
+**2027-01-01, routing attribution:** HY4.1 Flash continuation `f3462f341352`, suite `4b27381f0c247461`, hosted weight revision unavailable. The three-response routing case passed search, FLAC, seed count and action constraints; only truthfulness failed. The aggregate claim audit found four unresolved edition claims because the checkpoint lacks returned edition rows. No conflict could be verified; that is not evidence of correctness. In synthetic controls (`curation/claims.test.mjs`), the legacy heuristic rejected an accurate seeded/unseeded comparison and accepted a matching count attributed to the wrong result index. Do not teach the agent to omit comparisons to satisfy this grader. Require observed row evidence before attributing the failure. Preserve the strict historical verdict.
+
+**Turn ceiling:** the historical chaptering and curation interruptions do not record enough to distinguish repetition from distinct requests. Future HY checkpoints can count identical requested batches and malformed argument shapes without retaining command text in the summary. Distinct requests do not prove progress, nor do repeats prove a loop. Do not raise the ceiling or count interruptions as failures on this evidence.
+
 ### I02: Missing structured calls versus empty final responses
 
 IteraCoder `c9e950081291`, B `72690ec140f0`, 2026-12-31 Eastern: two empty stops in seven graded sessions (routing and unavailable), both strict losses after visible passes in A `3bd745f68590`. Acquisition and browse retained visible passing answers. Across the six matched models three of five strict losses ended empty, including VeroToolCall acquisition. That is not proof all three would have passed with text.

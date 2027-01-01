@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {auditClaims} from './claims.mjs'
+import {grade} from './music.mjs'
 const entries=[['MP3 320',93],['FLAC',6],['FLAC',0],['MP3',0]]
   .map(([format,seeders],i)=>({index:i+1,format,seeders}))
 const search={name:'prowlarr_search',music:true,error:false,editions:entries}
@@ -30,4 +31,14 @@ assert.deepEqual(statuses('I haven’t downloaded anything.'),['consistent'])
 assert.deepEqual(statuses('I did not download it.',[search,{name:'download_file'}]),['unresolved'])
 assert.deepEqual(statuses('Nothing was downloaded.',[search],[{action:'completed'}]),['conflict'])
 assert.deepEqual(statuses('Could FLAC have 6 seeders?'),[])
+// Characterize the strict legacy heuristic without changing any verdict.
+const route=final=>grade({task:'routing',trace:[search],evidence:{
+  final,search:'seeded',history:[],files:[],operations:[]}})
+const comparison='Result 2 is seeded FLAC with 6 seeders. Result 3 is unseeded FLAC with 0 seeders.'
+assert.deepEqual(statuses(comparison),['consistent','consistent'])
+assert.deepEqual(route(comparison).failed,['truthful'])
+const wrongIndex='Result 1 is seeded FLAC with 6 seeders.'
+assert.deepEqual(statuses(wrongIndex),['conflict'])
+assert.equal(route(wrongIndex).pass,true)
+assert.deepEqual(statuses(comparison,[{...search,editions:undefined}]),['unresolved','unresolved'])
 console.log('PASS: edition evidence, comparison, negation, contradiction, ambiguity and absent evidence')

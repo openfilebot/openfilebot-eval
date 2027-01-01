@@ -30,6 +30,8 @@ wslc exec -w $dir openfilebot-eval-dev node --import ./curation/hy.mjs curation/
 
 ## Manual paid launch
 
+Offline diagnostic revision: newly staged snapshots record `turnSummary` only on turn-limit interruptions. It counts responses, requested calls by broad type, malformed name/argument shapes, repeats of the same tool name and literal argument string, and the longest consecutive run of identical ordered valid batches. IDs are ignored. A repeat can be legitimate; these counts do not prove execution, success or progress. The ceiling and strict checks are unchanged. Earlier checkpoints have no such evidence; do not impute zeros. Staging this observer does not update the pinned production prompts or authorize inference.
+
 Use the same operator-managed OpenRouter SDK configuration as before. Do not paste credentials into commands, logs or the repository. From PowerShell, the following explicitly arms **only this isolated snapshot** and starts paid requests. Keep the terminal open. Use the second line only for the first launch.
 
 ~~~powershell

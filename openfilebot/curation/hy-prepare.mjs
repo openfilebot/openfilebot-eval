@@ -14,7 +14,7 @@ for(const name of ['bot.md',...['acquisition','chaptering','release-gating','wal
   const path='playbooks/music/'+name
   files[path]=git('../../openfilebot',music,path)
 }
-for(const name of ['hy.mjs','hy.test.mjs'])files['curation/'+name]=Buffer.from(readFileSync('curation/'+name,'utf8').replaceAll('\r\n','\n'))
+for(const name of ['hy.mjs','hy.test.mjs','turn-summary.mjs'])files['curation/'+name]=Buffer.from(readFileSync('curation/'+name,'utf8').replaceAll('\r\n','\n'))
 const hashes=Object.fromEntries(Object.entries(files).map(([p,b])=>[p,createHash('sha256').update(b).digest('hex')]))
 const digest=createHash('sha256').update(JSON.stringify(hashes)).digest('hex')
 const dir='/data/ofb-hy-'+digest.slice(0,12)

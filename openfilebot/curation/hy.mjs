@@ -3,6 +3,7 @@ import {existsSync,readFileSync,mkdirSync,writeFileSync,unlinkSync} from 'node:f
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {reserve,save} from './runtime.mjs'
+import {turnSummary} from './turn-summary.mjs'
 const json=p=>JSON.parse(readFileSync(p,'utf8'))
 const hash=b=>createHash('sha256').update(b).digest('hex')
 const snap=json('snapshot.json')
@@ -42,7 +43,7 @@ function card(root){
     if(i!==rows.length||row.model!==model||row.suite!==c.suite||(row.id??row.task)!==c.id||row.snapshot!==snap.digest)
       throw Error('Checkpoint mismatch: '+c.id)
     if(row.interrupted==='turn-limit'&&row.pass===null){
-      rows.push({group:c.group,id:c.id,pass:null,interrupted:row.interrupted})
+      rows.push({group:c.group,id:c.id,pass:null,interrupted:row.interrupted,turnSummary:row.turnSummary})
       continue
     }
     if(
@@ -83,10 +84,16 @@ export async function sequence(root,client,stop){
       if(stop())throw Error('Stopped')
       mkdirSync(join(root,c.group),{recursive:true})
       save(state,{status:'running',group:c.group,id:c.id})
+      const turns=turnSummary()
+      const observed=async body=>{
+        const reply=await request(body)
+        turns.observe(reply)
+        return reply
+      }
       let row
-      try{row=await c.run(c.id,request,model)}catch(e){
+      try{row=await c.run(c.id,observed,model)}catch(e){
         if(e.message!==(c.group==='steps'?'Turn ceiling; unscored':'Unfinished DSH session; unscored'))throw e
-        row={model,suite:c.suite,id:c.id,pass:null,interrupted:'turn-limit'}
+        row={model,suite:c.suite,id:c.id,pass:null,interrupted:'turn-limit',turnSummary:turns.snapshot()}
       }
       save(join(root,c.group,c.id+'.json'),{...row,snapshot:snap.digest})
       report=card(root)

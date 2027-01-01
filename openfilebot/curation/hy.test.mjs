@@ -62,6 +62,9 @@ try{
   assert.deepEqual(resumed.steps,{tested:1,interrupted:1,passed:0,total:2})
   assert.equal(resumed.workflow.tested,7)
   assert.equal(resumed.rows[0].pass,null)
+  assert.deepEqual(resumed.rows[0].turnSummary,{responses:32,calls:32,skill:32,shell:0,other:0,
+    malformed:0,repeatedCalls:31,longestIdenticalBatch:32})
+  assert.equal(resumed.rows[1].turnSummary,undefined)
   await sequence(tail,scripted,()=>false)
   assert.equal(n,40)
   console.log('PASS: continuation only, 32-turn interruption unscored, eight later verdicts, no replay')
