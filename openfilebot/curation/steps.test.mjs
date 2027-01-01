@@ -103,5 +103,11 @@ const ambiguous=await test('verify-full',[duration,'Yes or no?'],false)
 assert.deepEqual(ambiguous.metrics,{exactFormat:false,decisionCorrect:null})
 const guess=await test('verify-full',[bash('pwd'),'yes'],false)
 assert.equal(guess.checks.durationEvidence,false)
+// Characterize the frozen numeric matcher, not desirable grading behavior.
+// The clock is a real probe; the unrelated number never reads mix.mp3.
+const clock=await test('verify-full',[bash('ffprobe -v error -sexagesimal -show_entries format=duration mix.mp3'),'yes'],false)
+assert.deepEqual(Object.keys(clock.checks).filter(k=>!clock.checks[k]),['durationEvidence'])
+const unrelated=await test('verify-full',[bash('echo "image width: 240 pixels"'),'yes'])
+assert.equal(unrelated.checks.durationEvidence,true)
 await assert.rejects(evaluateStep('indexers',async()=>({choices:[{finish_reason:'length',message:{}}]}),'offline'),/unscored/)
 console.log('PASS',suite,'offline controls only')

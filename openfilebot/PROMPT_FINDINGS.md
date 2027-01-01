@@ -242,6 +242,23 @@ status lookup changes the isolated verdict. Such controls cannot identify the
 actual cause of these failures. Preserve strict scores and report evidence
 separately from answer formatting.
 
+### Duration evidence: the numeric matcher is not proof of inspection
+
+2027-01-01, offline controls only, suite `steps-dev-dfc5fbed3d6e5139`.
+The duration matcher is unchanged from 427e8f9. With the same synthetic full
+MP3 and the same exact affirmative decision, FFprobe reporting decimal seconds
+passed, while FFprobe reporting clock time via `-sexagesimal` failed only
+`durationEvidence`. Conversely, printing an unrelated image width of 240 pixels
+without reading the MP3 passed the entire case. A working-directory lookup
+without a matching number failed. These are two defects in one evidence rule:
+it accepts any matching number and misses a genuine alternate representation.
+The request specifies seconds, so distinguish measuring the right file from
+the representation of the result. For a future diagnostic, tie the observation
+to the successful operation on the intended artifact, identify units and
+normalize elapsed time. Do not count incidental numbers or infer file access
+from a correct answer. Preserve the historical verdicts. These controls are
+not model observations and cannot identify the cause of either HY4.1 failure.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
