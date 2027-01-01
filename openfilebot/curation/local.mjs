@@ -13,12 +13,14 @@ import {coverage} from './coverage.mjs'
 import {save} from './runtime.mjs'
 import {payload,guardLocalTurn} from './transport.mjs'
 import * as comparison from './prompt-plan.mjs'
+import {selection,preload} from './unhobble.mjs'
 import {root,snapshot,candidate,suites} from './prompt-snapshot.mjs'
 const [model,arg]=process.argv.slice(2)
 const retry=arg==='--retry-blackbox'&&model==='blackboxtoolcall'
 const fresh=arg==='--retry-blackbox'&&model==='sagui'
 const recover=arg==='--resume-context'||retry||fresh
-const compare=process.platform==='win32'&&(arg==='--candidate-b'||recover)
+const pin=selection(process.argv.slice(3))
+const compare=process.platform==='win32'&&(arg==='--candidate-b'||recover||!!pin)
 if(compare&&(process.argv.length!==4||process.env.OFB_CONTINUE||
    readFileSync('results/local/queue.lock','utf8')!==String(process.ppid)))throw Error('Candidate requires supervisor')
 const requested=compare?undefined:arg
@@ -55,7 +57,7 @@ if(process.platform==='linux'){
   for(const f of ['local.mjs','continuation.mjs','capabilities.mjs','interpret.mjs','coverage.mjs','reserve.mjs','reliability.mjs','native-audio.py','music.json','music.mjs','native.mjs','native-tools.mjs','transport.mjs','loop.mjs','mp3.py','confine.py'])
     hash.update(readFileSync('curation/'+f))
   const bridge=hash.digest('hex').slice(0,12)
-  const version=compare?comparison.version:bridge
+  const version=pin?.version??(compare?comparison.version:bridge)
   const studio=join(homedir(),'.lmstudio')
   const files=JSON.parse(execFileSync(join(studio,'bin','lms.exe'),['ls','--json'],{encoding:'utf8'}))
   const file=files.find(f=>f.modelKey===model&&f.type==='llm'&&f.format==='gguf')
@@ -68,9 +70,9 @@ if(process.platform==='linux'){
   if(compare){
     const prior=comparison.baseline(model)
     if(prior.sha256!==sha256||prior.engine!==identity.engine)throw Error('Candidate engine or weight mismatch')
-    Object.assign(identity,{bridge,snapshot,candidate,suite:suites.candidate,baselineVersion:prior.version})
+    Object.assign(identity,{bridge,snapshot:pin?.snapshot??snapshot,candidate:pin?.candidate??candidate,suite:pin?.suite??suites.candidate,baselineVersion:prior.version})
   }
-  const parent=(compare?comparison.records:'results/local')+'/'+version+'/'+model+'-'+sha256.slice(0,12)+(held?'/reserve':'')
+  const parent=(pin?.records??(compare?comparison.records:'results/local'))+'/'+version+'/'+model+'-'+sha256.slice(0,12)+(held?'/reserve':'')
   const dir=recover?parent+'/remaining':parent
   if(compare&&existsSync(dir))throw Error('Refusing to reuse candidate directory')
   mkdirSync(dir,{recursive:true})
@@ -121,8 +123,8 @@ if(process.platform==='linux'){
     req.end(JSON.stringify({...body,tools:body.tools?.length?body.tools:undefined,model:key}))
   })
   async function run(id){
-    const cwd='/repo/openfilebot'+(compare?'/'+root:'')
-    const guard=compare?['--import','/repo/openfilebot/curation/prompt-guard.mjs']:[]
+    const cwd=pin?.cwd??('/repo/openfilebot'+(compare?'/'+root:''))
+    const guard=compare?['--import',pin?preload:'/repo/openfilebot/curation/prompt-guard.mjs']:[]
     const child=spawn('wslc.exe',['exec','-i','-w',cwd,'openfilebot-eval-dev','node',...guard,'curation/local.mjs',model,id],{stdio:['pipe','pipe','inherit']})
     const exit=new Promise(resolve=>child.once('close',resolve))
     let row,n=0,limit=false,truncated=false
@@ -176,7 +178,7 @@ if(process.platform==='linux'){
       continue
     }
     if(row.task!==c.task||row.model!==model||rows.length&&rows[0].suite!==row.suite)throw Error('Suite mismatch')
-    if(compare)comparison.checkRow(row)
+    if(compare)comparison.checkRow(row,pin?.suite)
     const verified=grade(row)
     if(verified.pass!==row.pass)throw Error('Checkpoint verdict mismatch')
     Object.assign(row,verified)

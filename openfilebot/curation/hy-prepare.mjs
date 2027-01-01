@@ -9,7 +9,7 @@ if(process.argv.length!==3||!/^[a-f0-9]{40}$/.test(music))throw Error('Supply fr
 const controls='427e8f99ec7b21fa9cfee12579577e64fa5c38f8'
 const files={}
 const git=(repo,revision,path)=>execFileSync('git',['-C',repo,'show',revision+':'+path])
-for(const name of 'music.json music.mjs capabilities.mjs interpret.mjs coverage.mjs reserve.mjs reliability.mjs loop.mjs native.mjs native-tools.mjs native-audio.py confine.py mp3.py openrouter.mjs package.json package-lock.json runtime.mjs transport.mjs'.split(' '))
+for(const name of 'local.mjs music.json music.mjs capabilities.mjs interpret.mjs coverage.mjs reserve.mjs reliability.mjs loop.mjs native.mjs native-tools.mjs native-audio.py confine.py mp3.py openrouter.mjs package.json package-lock.json runtime.mjs transport.mjs'.split(' '))
   files['curation/'+name]=git('.',evaluator,'openfilebot/curation/'+name)
 for(const name of ['steps.mjs','steps.test.mjs'])files['curation/'+name]=git('.',controls,'openfilebot/curation/'+name)
 stageMusic(files,music)

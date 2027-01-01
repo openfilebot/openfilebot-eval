@@ -10,16 +10,16 @@ export const version=snapshot.slice(0,12)
 export const records=root+'/records'
 export const end=Date.parse('2027-01-04T23:39:00-05:00')
 export const blocked=(stop,now=Date.now())=>stop||now>=end
-export function planFor(original,saved){
+export function planFor(original,saved,pin=snapshot){
   const selected=original.filter(p=>Object.hasOwn(cohort,p.key))
   if(selected.map(p=>p.key).join()!==Object.keys(cohort).join()||
      selected.some(p=>!['partial','finished'].includes(p.status)))throw Error('Baseline plan mismatch')
   if(saved){
     if(saved.length!==selected.length||saved.some((p,i)=>p.key!==selected[i].key||
-      p.snapshot!==snapshot||p.continuation))throw Error('Foreign candidate plan')
+      p.snapshot!==pin||p.continuation))throw Error('Foreign candidate plan')
     return saved
   }
-  return selected.map(({key,tools})=>({key,tools,status:'queued',snapshot}))
+  return selected.map(({key,tools})=>({key,tools,status:'queued',snapshot:pin}))
 }
 export function baseline(model){
   if(!Object.hasOwn(cohort,model))throw Error('Not a comparison model')
@@ -38,8 +38,8 @@ export async function verifyWeights(model,files){
   for await(const chunk of createReadStream(join(homedir(),'.lmstudio','models',file.path)))hash.update(chunk)
   if(hash.digest('hex')!==card.sha256)throw Error('Weights changed: '+model)
 }
-export function checkRow(row){
-  if(row.suite!==suites.candidate||row.sourceSnapshot)throw Error('Foreign candidate checkpoint')
+export function checkRow(row,expected=suites.candidate){
+  if(row.suite!==expected||row.sourceSnapshot)throw Error('Foreign candidate checkpoint')
 }
 
 export function contextOverflow(status,data){

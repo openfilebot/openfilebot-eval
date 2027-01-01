@@ -3,9 +3,22 @@ import {readFileSync} from 'node:fs'
 import {planFor,baseline,blocked,end,checkRow,records,version,contextOverflow} from './prompt-plan.mjs'
 import {root,suites,snapshot} from './prompt-snapshot.mjs'
 import {grade} from './music.mjs'
+import {selection} from './unhobble.mjs'
 
 const original=JSON.parse(readFileSync('results/local/random-order.json'))
 const plan=planFor(original)
+const a=selection(['--unhobble-baseline']),b=selection(['--unhobble-candidate'])
+assert.equal(selection(['--candidate-b']),null)
+assert.throws(()=>selection(['--unhobble-candidate','--continue-missing']))
+assert.throws(()=>selection(['--unhobble-unknown']))
+assert.notEqual(a.records,b.records)
+assert.notEqual(a.cwd,b.cwd)
+const first=planFor(original,null,a.snapshot)
+assert.deepEqual(first.map(x=>x.key),plan.map(x=>x.key))
+assert.throws(()=>planFor(original,first,b.snapshot),/Foreign/)
+assert.throws(()=>planFor(original,plan,a.snapshot),/Foreign/)
+assert.throws(()=>checkRow({suite:a.suite},b.suite),/Foreign/)
+checkRow({suite:b.suite},b.suite)
 assert.equal(plan.length,6)
 assert.equal(planFor(original,plan),plan)
 assert.equal(version,snapshot.slice(0,12))

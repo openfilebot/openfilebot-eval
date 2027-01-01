@@ -1,6 +1,7 @@
 // Windows supervisor for the bounded, device-only music pilot.
 import {randomInt,createHash} from 'node:crypto'
 import {prior} from './continuation.mjs'
+import {selection,preload} from './unhobble.mjs'
 import {readFileSync} from 'node:fs'
 import {spawnSync,execFileSync} from 'node:child_process'
 import {planFor,verifyWeights,records,blocked,version,interruptedCard} from './prompt-plan.mjs'
@@ -12,9 +13,10 @@ import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const recover=process.argv.includes('--resume-context')
 const retry=process.argv.includes('--retry-blackbox')
-const compare=recover||retry||process.argv.includes('--candidate-b')
+const pin=selection(process.argv.slice(2))
+const compare=recover||retry||process.argv.includes('--candidate-b')||!!pin
 if(compare&&process.argv.length!==3)throw Error('Candidate does not support continuation or extra options')
-const dir=compare?records:'results/local'
+const dir=pin?.records??(compare?records:'results/local')
 const lock='results/local/queue.lock'
 const log=dir+'/queue.log'
 const stopped=()=>blocked(existsSync('LOCAL_STOP'))
@@ -42,7 +44,7 @@ const fd=openSync(log,'a')
 const run=(bin,args)=>spawnSync(bin,args,{windowsHide:true,stdio:['ignore',fd,fd]}).status===0
 try{
   const saved=existsSync(planFile)?JSON.parse(readFileSync(planFile)):null
-  const plan=compare?planFor(JSON.parse(readFileSync('results/local/random-order.json')),saved):saved??[]
+  const plan=compare?planFor(JSON.parse(readFileSync('results/local/random-order.json')),saved,pin?.snapshot):saved??[]
   if(retry){
     const dir=records+'/'+version+'/blackboxtoolcall-73520c7037d5'
     if(!saved||plan[2].key!=='blackboxtoolcall'||plan[2].status!=='unscored-error'||
@@ -68,7 +70,10 @@ try{
   }
   if(compare){
     if(stopped()||!existsSync('CAMPAIGN_STOP'))throw Error('Campaign flags prevent comparison')
-    execFileSync(process.execPath,['curation/prompt-snapshot.test.mjs'],{stdio:['ignore',fd,fd]})
+    if(pin){
+      const check=execFileSync('wslc.exe',['exec','-w',pin.cwd,'openfilebot-eval-dev','node',preload],{encoding:'utf8'})
+      if(check.trim()!=='Verified '+pin.suite)throw Error('Unverified music comparison')
+    }else execFileSync(process.execPath,['curation/prompt-snapshot.test.mjs'],{stdio:['ignore',fd,fd]})
   }
   const inventory=await getModels()
   const fresh=compare?[]:inventory.filter(m=>m.type==='llm'&&!plan.some(p=>p.key===m.key))
@@ -128,7 +133,7 @@ try{
       }
       if(stopped()){mark('stopped');break}
       mark('running')
-      const result=spawnSync(process.execPath,['curation/local.mjs',model,...(compare?[resume?process.argv[2]:'--candidate-b']:[])],{windowsHide:true,stdio:['ignore',fd,fd],
+      const result=spawnSync(process.execPath,['curation/local.mjs',model,...(compare?[(pin||resume)?process.argv[2]:'--candidate-b']:[])],{windowsHide:true,stdio:['ignore',fd,fd],
         env:{...process.env,OFB_CONTINUE:entry.continuation??''}})
       if(stopped())mark('stopped')
       else if(result.status===2)mark('partial',[entry.note,'See scorecard for unscored tasks'].filter(Boolean).join('; '))
