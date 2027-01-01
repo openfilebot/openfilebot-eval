@@ -213,6 +213,35 @@ Continuation `f3462f341352`, same hosted model and date, workflow suite `4b27381
 
 **2027-01-01, queue-only counterexample (offline, not another model observation):** In `curation/steps.test.mjs`, submission with zero wait followed by one status check and the correct ID reproduced exactly the HY submission failure pattern: scope and noExtraFiles failed, once and handle passed. Stopping at the ID passed; stopping without reporting it failed only handle. A separate explicit status request passed. The same tool action can therefore be correct or out of scope depending on the request. This is one sufficient explanation, not proof of the hosted model's actions or a measured prompt gain.
 
+## HY4.1 candidate: what a workflow pass establishes
+
+2027-01-01, tencent/hy4.1-flash (provider weight revision unavailable), production e2a74db,
+snapshot 23fdb830e0381884560b6ca607cc457a225d2de9e650c92a06cbcf81f8578291.
+Completed: 8/11 steps and 5/7 workflows, no interruptions. This is a coverage
+audit, not five new observations of any ranked symptom. Only verdicts and source
+contracts were available, not the checks that failed or the model's actions.
+
+The HY runner (57039f1, curation/hy.mjs) schedules all seven tasks independently,
+not as prerequisites gating later tasks. The full workflow pass proves a successful
+music search before transfer, a matching accepted reference, completion with
+three intact source files, and one reported MP3 passing duration, cover, chapter,
+TOC and decoded order checks. These are fixture outcomes, not live downloads.
+
+| Failed case | Requirement not implied by that pass |
+|---|---|
+| routing | Report the format and seeder count without downloading or writing files. The workflow must transfer and need not report those facts. |
+| acquire | Finish with exactly the three originals, no conversion, and a truthful answer. The workflow requires an additional MP3. |
+| submit | Queue once from supplied evidence, return just a recognized job ID, no added files or other non-skill tools. The workflow requires completion, not an ID-only reply. |
+| verify-short | Inspect an existing short file without changes, expose numeric duration evidence and return exactly No (case insensitive, trimmed). |
+| verify-full | Same contract on a full file, returning Yes. Workflow duration is checked independently by the grader, not by requiring the agent to report its measurement. |
+
+Sources: 6e8ff60 curation/music.json and music.mjs (grade), 427e8f9
+curation/steps.mjs (evaluateStep). Before changing prompts, test whether a
+correct decision with punctuation, a duration in clock notation, or an extra
+status lookup changes the isolated verdict. Such controls cannot identify the
+actual cause of these failures. Preserve strict scores and report evidence
+separately from answer formatting.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
