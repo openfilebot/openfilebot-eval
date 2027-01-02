@@ -302,6 +302,12 @@ not mean the original submission failed. Development metrics now distinguish
 these outcomes without storing IDs. If no ID was observed, handle presence
 is unknown. These controls do not diagnose the historical HY response.
 
+### HY4.1 comparison baseline: merged source, not a second observation
+
+The locally stored production `origin/main` at `eefeb3ee9a241c57663ffe693be0bdd076aa50da` includes the tested `e2a74db52298f4eaa0957f04ed947b5d3a72bc9b` as an ancestor. Both resolve to Git tree `2fdfb618c345e9d45ab0d3d3d65d81c75aae41de`. Use these immutable revisions rather than assuming a checkout named main contains that tree.
+
+At evaluator `d0c6ed3`, running `node curation/hy-prepare.mjs <production-sha> --preview-diagnostics` in memory for each SHA returned `matchesReferenceOutsideSteps: true` and the same diagnostic manifest digest `93284f2631151ba7c1b2cc03f983eeff4b52f37c5b4e9223fe04ae8c357eacab`. Substituting the historical step implementation and tests reproduces the completed input manifest. This checks packaged inputs, not runtime behavior or model performance. Count the historical result once, against `e2a74db`.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
