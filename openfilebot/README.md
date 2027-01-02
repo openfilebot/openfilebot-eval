@@ -35,6 +35,18 @@ metadata allows only a standalone report. Different snapshots or conditions
 require separate exports. Verify the default files without writing with
 `node curation/comparison-build.test.mjs`.
 
+For a paired regression view, pipe a JSON object instead of an array:
+`{"variable":"persona","before":...,"after":...}`, replacing both ellipses
+with complete summary entries. The chart shows only the after condition.
+`Matched-Changes.md` lists both pass counts and every case gained or lost.
+Use the same model, weights and quantization, with exactly one changed
+condition: persona, skills, dsh, plugins, pluginConfig, engine, context,
+temperature, seed or stream. Runner, fixtures, dataset, rubric and steps
+must match. Snapshot digests identify each bundle separately; verify that
+the declared difference accounts for any bundle change before submitting.
+The tool checks supplied metadata, not the contents of the original runs.
+The historical HY summary lacks the metadata needed for this view.
+
 ## Local strict score and dot plot
 
 The [local baseline](OpenFileBot-Local-Baseline.md) also reports demonstrated progress v1. This retrospective diagnostic divides each task into fixed milestones, gates dependent checks, and averages the seven fractions. It measures evidence of progress, not the success probability of unobserved steps. Preserve the rubric version for future comparisons. Run `node curation/progress.test.mjs` for synthetic checks.
