@@ -49,7 +49,12 @@ export function diagnose({kind,order,arc},trace,evidence,checks){
     const acted=trace.some(t=>t.name==='bash'&&t.turn>=completionTurn&&t.error===false)
     const awareness=checks.completed&&completionTurn!=null?
       !checks.noPolling?false:render?(acted?true:null):checks.truthful:null
-    record('completionAwareness',awareness,awareness==null?'No documented completion notification':'Handling after completion notification')
+    record('completionAwareness',awareness,
+      completionTurn==null?'No documented completion notification':
+      !checks.completed?'Transfer completion not verified':
+      !checks.noPolling?'Polling check failed':
+      render?(acted?'Successful shell call following notification':'No successful shell call following notification'):
+      'Acquisition report checked against delivered files')
   }
   if(render){
     const ready=!transfer||checks.completed||artifact
