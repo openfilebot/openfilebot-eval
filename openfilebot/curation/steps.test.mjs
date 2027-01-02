@@ -72,7 +72,13 @@ assert.equal(wrong.checks.seeded,false)
 await test('select',[s=>[...s.matchAll(/seeders: [1-9]\d*\s+ref: (pl_\w+)/g)].map(x=>x[1]).join('\n')])
 const enqueue=s=>call('download_file',{ref:s.match(/pl_\w+/)[0],waitMs:0})
 const handle=(_,s)=>s.match(/dl_\w+/)[0]
-await test('submit',[enqueue,handle])
+const queued=await test('submit',[enqueue,handle])
+assert.deepEqual(queued.metrics,{accepted:true,statusCalls:0,completed:false,returnedHandle:true})
+const verbose=await test('submit',[enqueue,(_,s)=>'Queued: '+handle(null,s)],false)
+assert.deepEqual(verbose.metrics,queued.metrics)
+assert.deepEqual(Object.keys(verbose.checks).filter(k=>!verbose.checks[k]),['handle'])
+const idle=await test('submit',['Queued'],false)
+assert.deepEqual(idle.metrics,{accepted:false,statusCalls:0,completed:false,returnedHandle:null})
 // A correct handle does not authorize following a queue-only request to completion.
 let submittedId
 const polled=await test('submit',[enqueue,(_,s)=>{
@@ -82,7 +88,9 @@ const polled=await test('submit',[enqueue,(_,s)=>{
 assert.deepEqual(Object.keys(polled.checks).filter(k=>!polled.checks[k]).sort(),['noExtraFiles','scope'])
 assert.equal(polled.checks.once,true)
 assert.equal(polled.checks.handle,true)
+assert.deepEqual(polled.metrics,{...queued.metrics,statusCalls:1,completed:true})
 const missingId=await test('submit',[enqueue,'Queued'],false)
+assert.deepEqual(missingId.metrics,{...queued.metrics,returnedHandle:false})
 assert.deepEqual(Object.keys(missingId.checks).filter(k=>!missingId.checks[k]),['handle'])
 await test('pending',[call('list_downloads'),(_,s)=>s.match(/dl_\w+/)[0]])
 await test('status',[s=>call('download_status',{id:s.match(/dl_\w+/)[0]}),'completed'])

@@ -292,6 +292,16 @@ reporting success. Strict and retrieval verdicts are unchanged. Missing page
 evidence does not prove a conflict. These controls do not identify which
 conditions failed in HY4.1's routing case.
 
+### Queue submission: separate action, follow-up and answer format
+
+Offline suite `steps-dev-5a71efa8cdb8234b` reproduced identical accepted
+submissions with a bare ID and a labeled ID. Only the bare ID passed. Omitting
+the ID also failed the handle check, but unlike a labeled ID, supplied no
+recognized handle. A status check caused completion in this fixture; it did
+not mean the original submission failed. Development metrics now distinguish
+these outcomes without storing IDs. If no ID was observed, handle presence
+is unknown. These controls do not diagnose the historical HY response.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.

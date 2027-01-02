@@ -152,6 +152,15 @@ export async function evaluateStep(id,complete,model){
     if(id==='submit'){
       checks.once=events.filter(x=>x.action==='submit').length===1&&events.some(x=>x.accepted&&x.source==='seeded-flac')
       checks.handle=jobs.has(text)
+      // Diagnose service side effects separately from tool scope and ID-only
+      // formatting. Never include the job identifier or response in metrics.
+      const handles=text.match(/\bdl_[a-f0-9]+\b/g)??[]
+      metrics={
+        accepted:events.some(e=>e.action==='submit'&&e.accepted&&e.source==='seeded-flac'),
+        statusCalls:calls.filter(c=>c.name==='download_status').length,
+        completed:events.some(e=>e.action==='completed'),
+        returnedHandle:jobs.size?handles.some(h=>jobs.has(h)):null
+      }
     }
     if(id==='pending')checks.pending=expected.includes(text)&&!api.completed
     if(id==='status')checks.completed=api.completed&&/^completed$/i.test(text)
