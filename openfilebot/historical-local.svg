@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 510" role="img" aria-labelledby="title desc">
+<title id="title">Historical local models: progress and strict success</title>
+<desc id="desc">Progress includes strict verdicts. iteracoder: 58.2 progress, 57.1 percent success; blackboxtoolcall: 48.7 progress, 42.9 percent success; verotoolcall: 39.2 progress, 14.3 percent success</desc>
+<rect width="800" height="510" fill="#fafaf7"/>
+<g font-family="Arial, sans-serif" fill="#183443" font-size="15">
+<text x="36" y="37" font-size="23" font-weight="bold">OpenFileBot music | Historical local models</text>
+<text x="36" y="64">Three complete cards · Seven tasks · Progress includes strict verdicts</text>
+<path stroke="#cdd8da" d="M100 420H740 M100 100V420"/><text x="85" y="425" text-anchor="end">0</text><text x="100" y="445" text-anchor="middle">0</text>
+<path stroke="#cdd8da" d="M100 340H740 M260 100V420"/><text x="85" y="345" text-anchor="end">25</text><text x="260" y="445" text-anchor="middle">25</text>
+<path stroke="#cdd8da" d="M100 260H740 M420 100V420"/><text x="85" y="265" text-anchor="end">50</text><text x="420" y="445" text-anchor="middle">50</text>
+<path stroke="#cdd8da" d="M100 180H740 M580 100V420"/><text x="85" y="185" text-anchor="end">75</text><text x="580" y="445" text-anchor="middle">75</text>
+<path stroke="#cdd8da" d="M100 100H740 M740 100V420"/><text x="85" y="105" text-anchor="end">100</text><text x="740" y="445" text-anchor="middle">100</text>
+<text transform="translate(32 260) rotate(-90)" text-anchor="middle">Strict task success (%)</text>
+<text x="420" y="483" text-anchor="middle">Demonstrated progress v1 (0–100)</text>
+<g transform="translate(472.48 237.28)"><circle r="7" fill="#00766d" stroke="white" stroke-width="2"/><text x="13" y="5" font-weight="bold">iteracoder</text></g>
+<g transform="translate(411.68 282.72)"><circle r="7" fill="#00766d" stroke="white" stroke-width="2"/><text x="13" y="5" font-weight="bold">blackboxtoolcall</text></g>
+<g transform="translate(350.88 374.24)"><circle r="7" fill="#00766d" stroke="white" stroke-width="2"/><text x="13" y="5" font-weight="bold">verotoolcall</text></g>
+</g></svg>
