@@ -308,6 +308,25 @@ The locally stored production `origin/main` at `eefeb3ee9a241c57663ffe693be0bdd0
 
 At evaluator `d0c6ed3`, running `node curation/hy-prepare.mjs <production-sha> --preview-diagnostics` in memory for each SHA returned `matchesReferenceOutsideSteps: true` and the same diagnostic manifest digest `93284f2631151ba7c1b2cc03f983eeff4b52f37c5b4e9223fe04ae8c357eacab`. Substituting the historical step implementation and tests reproduces the completed input manifest. This checks packaged inputs, not runtime behavior or model performance. Count the historical result once, against `e2a74db`.
 
+### Context parity: write verification and queue acceptance
+
+Production profile `eefeb3e:docker/mausbot/profile.acp.patch.yml` includes an
+`EXACTLY-ONCE` rule in the ACP persona prefix: check status before retrying
+an errored or timed-out write and require read-back evidence for success.
+The HY projection (`b45c177:openfilebot/curation/music-projection.mjs`) retains
+only the music routing line from that prefix, then adds domain and persona.
+Both runners add session restrictions. Matching the HY manifest therefore
+reproduces a restricted context, not the entire production prefix. The
+acquisition skill still warns against resubmitting pending jobs.
+
+This matters for interpreting `submit`: the pinned step permits a submission
+but not a separate status tool. An accepted handle is evidence of queuing,
+not completion. The production retry rule does not require polling every
+successful submission. In this fixture a status lookup can itself advance
+the job. Keep acceptance, duplicate attempts and read-back separate when
+comparing behavior. This source difference neither establishes which tools
+HY used nor explains a failed verdict; no live context was inspected.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
