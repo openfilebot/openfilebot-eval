@@ -315,9 +315,18 @@ Production profile `eefeb3e:docker/mausbot/profile.acp.patch.yml` includes an
 an errored or timed-out write and require read-back evidence for success.
 The HY projection (`b45c177:openfilebot/curation/music-projection.mjs`) retains
 only the music routing line from that prefix, then adds domain and persona.
-Both runners add session restrictions. Matching the HY manifest therefore
-reproduces a restricted context, not the entire production prefix. The
-acquisition skill still warns against resubmitting pending jobs.
+Both runners add session restrictions. The acquisition skill still warns
+against resubmitting pending jobs.
+
+The music section is not the whole system prompt. In evaluator `6e8ff60`,
+`curation/native-tools.mjs` registers the system-prompt plugin using the
+installed ACP music profile via `curation/loop.mjs`, which separately adds
+the music section. The installed evaluator WSLC package
+`@deepseek-ai/dsh-system-prompt/lib/index.js` (constructor, lines 454-478)
+registers independent persona prefix and suffix sections. The manifest
+comparison alone cannot establish whether the historical effective request
+included the write rule via that second path. Do not add a duplicate rule
+or assume the current installation is the historical runtime.
 
 This matters for interpreting `submit`: the pinned step permits a submission
 but not a separate status tool. An accepted handle is evidence of queuing,
