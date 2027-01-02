@@ -1,0 +1,49 @@
+{
+  "schema": "openfilebot-comparison-v1",
+  "snapshot": "23fdb830e0381884560b6ca607cc457a225d2de9e650c92a06cbcf81f8578291",
+  "shared": {
+    "runner": "57039f1d9689ee3b71449c58b0a90d6d832105d1",
+    "dsh": null,
+    "plugins": null,
+    "pluginConfig": null,
+    "persona": "e2a74db52298f4eaa0957f04ed947b5d3a72bc9b",
+    "skills": "e2a74db52298f4eaa0957f04ed947b5d3a72bc9b",
+    "fixtures": "6e8ff60597c64833775b1baf4a08769df5fe8a6d",
+    "dataset": "6e8ff60597c64833775b1baf4a08769df5fe8a6d",
+    "rubric": "6e8ff60597c64833775b1baf4a08769df5fe8a6d",
+    "steps": "427e8f99ec7b21fa9cfee12579577e64fa5c38f8",
+    "engine": null,
+    "context": null,
+    "temperature": "0",
+    "seed": "314159",
+    "stream": "false"
+  },
+  "conditionsId": "727f4dd65cea4516cabfeba0723a4be2a3e5a3ce12ef5143e15501d1b8e8553f",
+  "unknownConditions": [
+    "dsh",
+    "plugins",
+    "pluginConfig",
+    "engine",
+    "context"
+  ],
+  "axes": {
+    "x": "isolated-11",
+    "y": "strict-7"
+  },
+  "models": [
+    {
+      "identity": {
+        "model": "tencent/hy4.1-flash",
+        "weights": null,
+        "quantization": null
+      },
+      "identityId": "aef78e19a26fcbf709b8f7c61471645db9eafdf6e58cb74ca1d26ff3205a8a42",
+      "unknown": [
+        "weights",
+        "quantization"
+      ],
+      "isolatedPasses": 8,
+      "strictPasses": 5
+    }
+  ]
+}
