@@ -17,12 +17,14 @@ for(const name of 'local.mjs music.json music.mjs capabilities.mjs interpret.mjs
 for(const name of ['steps.mjs','steps.test.mjs'])files['curation/'+name]=git('.',controls,'openfilebot/curation/'+name)
 stageMusic(files,music)
 for(const name of ['hy.mjs','hy.test.mjs','hy-once.mjs','turn-summary.mjs'])files['curation/'+name]=Buffer.from(readFileSync('curation/'+name,'utf8').replaceAll('\r\n','\n'))
-if(manual){
+// Preview the same manual-entry files in memory, never a launchable directory.
+if(manual||preview){
   files['curation/hy-manual.mjs']=Buffer.from(readFileSync('curation/hy-manual.mjs','utf8').replaceAll('\r\n','\n'))
   files['curation/hy.mjs']=Buffer.concat([files['curation/hy.mjs'],Buffer.from('\nexport {runVerified,identity,harold,until}\n')])
 }
-const hashes=Object.fromEntries(Object.entries(files).map(([p,b])=>[p,createHash('sha256').update(b).digest('hex')]))
-const digest=createHash('sha256').update(JSON.stringify(hashes)).digest('hex')
+const sha256=b=>createHash('sha256').update(b).digest('hex')
+const hashes=Object.fromEntries(Object.entries(files).map(([p,b])=>[p,sha256(b)]))
+const digest=sha256(JSON.stringify(hashes))
 // Stop before any filesystem staging, dependency install or runner invocation.
 if(preview){
   const previous=git('.',historical,'openfilebot/curation/steps.mjs').toString()
@@ -33,7 +35,20 @@ if(preview){
       "      checks.correct=text.toLowerCase()===(id==='verify-full'?'yes':'no')\n      checks.durationEvidence=")
   if(previous!==unchanged||!current.includes('returnedHandle:')||!current.includes('decisionCorrect:'))
     throw Error('Unexpected changes outside reviewed diagnostic blocks')
+  // Reconstruct the completed operator manifest without opening its directory.
+  // Only the two step files are substituted, so the reference digest checks
+  // the entire remaining payload, including loader, skills, policy and grader.
+  const reference='23fdb830e0381884560b6ca607cc457a225d2de9e650c92a06cbcf81f8578291'
+  const oldSteps={'curation/steps.mjs':Buffer.from(previous),
+    'curation/native.mjs':git('.',evaluator,'openfilebot/curation/native.mjs')}
+  stageMusic(oldSteps,music)
+  const oldHashes={...hashes,'curation/steps.mjs':sha256(oldSteps['curation/steps.mjs']),
+    'curation/steps.test.mjs':sha256(git('.',historical,'openfilebot/curation/steps.test.mjs'))}
+  const reconstructed=sha256(JSON.stringify(oldHashes))
+  if(music==='e2a74db52298f4eaa0957f04ed947b5d3a72bc9b'&&reconstructed!==reference)
+    throw Error('Unexpected drift from the completed HY snapshot')
   console.log(JSON.stringify({preview:true,music,evaluator,controls,digest,
+    matchesReferenceOutsideSteps:reconstructed===reference,
     workflow:hashes['curation/native.mjs'],steps:hashes['curation/steps.mjs']}))
   process.exit(0)
 }
