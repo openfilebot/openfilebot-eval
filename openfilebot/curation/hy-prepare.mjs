@@ -6,8 +6,10 @@ import {evaluator} from './prompt-snapshot.mjs'
 import {stageMusic} from './stage-music.mjs'
 const music=process.argv[2]
 const manual=process.argv.length===4&&process.argv[3]==='--manual'
-if((!manual&&process.argv.length!==3)||!/^[a-f0-9]{40}$/.test(music))throw Error('Supply frozen music commit SHA')
-const controls='427e8f99ec7b21fa9cfee12579577e64fa5c38f8'
+const preview=process.argv.length===4&&process.argv[3]==='--preview-diagnostics'
+if((!manual&&!preview&&process.argv.length!==3)||!/^[a-f0-9]{40}$/.test(music))throw Error('Supply frozen music commit SHA')
+const historical='427e8f99ec7b21fa9cfee12579577e64fa5c38f8'
+const controls=preview?'d1c1bfdd3e59c256e1c3b1424b221df902f8eec6':historical
 const files={}
 const git=(repo,revision,path)=>execFileSync('git',['-C',repo,'show',revision+':'+path])
 for(const name of 'local.mjs music.json music.mjs capabilities.mjs interpret.mjs coverage.mjs reserve.mjs reliability.mjs loop.mjs native.mjs native-tools.mjs native-audio.py confine.py mp3.py openrouter.mjs package.json package-lock.json runtime.mjs transport.mjs'.split(' '))
@@ -21,6 +23,20 @@ if(manual){
 }
 const hashes=Object.fromEntries(Object.entries(files).map(([p,b])=>[p,createHash('sha256').update(b).digest('hex')]))
 const digest=createHash('sha256').update(JSON.stringify(hashes)).digest('hex')
+// Stop before any filesystem staging, dependency install or runner invocation.
+if(preview){
+  const previous=git('.',historical,'openfilebot/curation/steps.mjs').toString()
+  const current=git('.',controls,'openfilebot/curation/steps.mjs').toString()
+  const unchanged=current
+    .replace(/      \/\/ Diagnose service side effects[^]*?\n      }\n/,'')
+    .replace(/      const expectedDecision=[^]*?\n      checks.durationEvidence=/,
+      "      checks.correct=text.toLowerCase()===(id==='verify-full'?'yes':'no')\n      checks.durationEvidence=")
+  if(previous!==unchanged||!current.includes('returnedHandle:')||!current.includes('decisionCorrect:'))
+    throw Error('Unexpected changes outside reviewed diagnostic blocks')
+  console.log(JSON.stringify({preview:true,music,evaluator,controls,digest,
+    workflow:hashes['curation/native.mjs'],steps:hashes['curation/steps.mjs']}))
+  process.exit(0)
+}
 const dir='/data/ofb-hy-'+digest.slice(0,12)
 files['snapshot.json']=Buffer.from(JSON.stringify({dir,digest,music,evaluator,controls,hashes}))
 const stage=async(dir,entries)=>{
