@@ -1,5 +1,40 @@
 # OpenFileBot music evaluation
 
+## Offline comparison export
+
+From this directory with Node 24.24 or newer, run `node curation/comparison-build.mjs`.
+It prints the paths to two Markdown reports in a new `comparison-export-*`
+directory. Keep their adjacent SVGs and JSON together. The directory name
+changes; file contents are deterministic. The generator does not start a
+model, read campaign directories or replace existing reports.
+
+- [Independent measures](Model-Comparison.md): isolated passes out of 11
+  versus strict passes out of seven. The default HY observation has missing
+  runtime and model metadata, so it cannot anchor a matched multi-model cohort.
+- [Historical local models](Historical-Local-Comparison.md): progress v1
+  versus strict success. Progress includes strict verdicts. This separate
+  frozen chart does not accept new observations.
+
+To add models, supply the complete desired independent cohort as a JSON array
+of approved aggregate summaries via PowerShell:
+`Get-Content -Raw -Encoding UTF8 .\approved-summaries.json | node curation/comparison-build.mjs`.
+This replaces the default independent cohort in the new export only. Include
+the earlier compatible entries alongside each new one. Never pipe raw logs,
+runner output or partial scorecards.
+
+Each entry has exactly `card`, `weights`, `quantization` and `conditions`.
+Use the structure of `historicalHY` in `curation/comparison-manifest.mjs`
+and the resolved `reference` card in `curation/comparison.mjs`. The card has
+a distinct model ID, shared 64-character lowercase hex snapshot, and two
+maps named `steps` and `tasks` with all fixed IDs and boolean verdicts.
+Use version strings for every key shown under `shared` in
+[the manifest](isolated-capability.manifest.json) as the input `conditions`.
+Provide a distinct weight identifier and quantization string per model.
+Use JSON null for unavailable metadata, never placeholder versions. Unknown
+metadata allows only a standalone report. Different snapshots or conditions
+require separate exports. Verify the default files without writing with
+`node curation/comparison-build.test.mjs`.
+
 ## Local strict score and dot plot
 
 The [local baseline](OpenFileBot-Local-Baseline.md) also reports demonstrated progress v1. This retrospective diagnostic divides each task into fixed milestones, gates dependent checks, and averages the seven fractions. It measures evidence of progress, not the success probability of unobserved steps. Preserve the rubric version for future comparisons. Run `node curation/progress.test.mjs` for synthetic checks.

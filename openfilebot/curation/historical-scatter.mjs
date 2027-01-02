@@ -67,8 +67,9 @@ const md=[
   'Development suite `a6138bf0aa966c88`, runner `3bd745f68590`, llama.cpp, 16,384 context. One shared family, no independent holdouts. These observations do not establish a statistical ranking or measure musical taste.','',
   'Evidence: [frozen local baseline](OpenFileBot-Local-Baseline.md) at `14c0ef8`. From the openfilebot directory, run `node curation/historical-scatter.mjs` to regenerate the two derived files or append `--check` to verify them without writing.',''
 ].join('\n')
-for(const [name,body] of [['historical-local.svg',svg],['Historical-Local-Comparison.md',md]]){
+export const historicalFiles={'historical-local.svg':svg,'Historical-Local-Comparison.md':md}
+if(import.meta.main)for(const [name,body] of Object.entries(historicalFiles)){
   if(process.argv.includes('--check'))assert.equal(read(name),body)
   else writeFileSync(new URL(name,root),body)
 }
-console.log(rows.map(r=>r.model+' ('+r.x+', '+r.y+')').join('; '))
+if(import.meta.main)console.log(rows.map(r=>r.model+' ('+r.x+', '+r.y+')').join('; '))
