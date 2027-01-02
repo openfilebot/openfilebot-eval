@@ -352,6 +352,22 @@ the job. Keep acceptance, duplicate attempts and read-back separate when
 comparing behavior. This source difference neither establishes which tools
 HY used nor explains a failed verdict; no live context was inspected.
 
+### Source quality: the frozen mixes do not exercise a lossy ceiling
+
+At evaluator `6e8ff60`, `native.mjs` uses `native-audio.py` for both local
+and delivered source libraries. It encodes the 16 kHz signals from `mp3.py`
+as FLAC. A strict mix pass therefore says nothing about the lowest known
+lossy bitrate rule in production `eefeb3e:playbooks/music/skills/chaptering/SKILL.md`.
+Lossless inputs have no lossy ceiling; VBR V2 is a default, not a fixed rate.
+
+Offline evaluator WSLC control: encode four seconds of a mono 440 Hz sine
+as 128 kbps MP3, then independently re-encode at 96, 128 and 320 kbps with
+libmp3lame. FFprobe audio stream `a:0` reported 96, 128 and 160 kbps at
+16 kHz, versus 96, 128 and 320 at 44.1 kHz. Both last outputs exceeded the
+source ceiling despite differing actual rates. Compare measured audio streams,
+not encoder arguments or total file size. This constant-rate control does
+not establish VBR accuracy or any model behavior.
+
 ## How to update this log
 
 1. Inspect the actual prompt, answer, tool actions and outcome. Record the date, task, model hash, snapshot and a short sanitized example. Do not copy secrets, private URLs, reasoning traces or hidden evaluation answers.
