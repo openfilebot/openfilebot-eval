@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 570" role="img" aria-labelledby="heading summary">
+<title id="heading">OpenFileBot music: isolated capabilities and strict task success</title>
+<desc id="summary">tencent/hy4.1-flash: 8 of 11 steps, 5 of 7 tasks</desc>
+<rect width="100%" height="100%" fill="#fafaf7"/>
+<g font-family="Arial, sans-serif" font-size="15" fill="#183443">
+<text x="32" y="40" font-size="24" font-weight="bold">OpenFileBot music | Capability and task success</text>
+<text x="32" y="70">Snapshot 23fdb830e038 · 1 complete card · Matching scores share a marker</text>
+<text x="705" y="115" font-weight="bold">Model · X / Y</text>
+<g text-anchor="middle">
+<path stroke="#cdd8da" d="M100 470H660 M100 120V470"/>
+<text x="71" y="475">0</text><text x="100" y="505">0</text>
+<path stroke="#cdd8da" d="M100 382.5H660 M240 120V470"/>
+<text x="71" y="387.5">25</text><text x="240" y="505">25</text>
+<path stroke="#cdd8da" d="M100 295H660 M380 120V470"/>
+<text x="71" y="300">50</text><text x="380" y="505">50</text>
+<path stroke="#cdd8da" d="M100 207.5H660 M520 120V470"/>
+<text x="71" y="212.5">75</text><text x="520" y="505">75</text>
+<path stroke="#cdd8da" d="M100 120H660 M660 120V470"/>
+<text x="71" y="125">100</text><text x="660" y="505">100</text>
+<text transform="translate(26 295) rotate(-90)">Strict success · 7 tasks (%)</text>
+<text x="380" y="544">Isolated capability · 11 steps (%)</text>
+<g transform="translate(507.12 220.10)">
+<title>tencent/hy4.1-flash</title><circle r="14" fill="#00685e"/>
+<text y="5" fill="white" font-weight="bold">1</text></g>
+</g><g font-family="monospace">
+<text x="705" y="151" fill="#00685e" font-weight="bold">1</text>
+<text x="740" y="151" fill="#183443">tencent/hy4.1-flash</text>
+<text x="740" y="175" fill="#426372">72.7% / 71.4%</text>
+</g></g></svg>
