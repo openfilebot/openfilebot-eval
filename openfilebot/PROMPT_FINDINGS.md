@@ -302,6 +302,22 @@ not mean the original submission failed. Development metrics now distinguish
 these outcomes without storing IDs. If no ID was observed, handle presence
 is unknown. These controls do not diagnose the historical HY response.
 
+### Queue completion: what the host does for the agent
+
+In `6e8ff60:curation/native.mjs`, both `workflow` and `acquire` call
+`api.wake()` on the first request after submission. In `native-tools.mjs`,
+that calls the fixture's status method, which moves the three files into
+place if still pending. The runner inserts one completion notice into the
+conversation as a user-role host event, not a second human instruction.
+`transport.mjs` strips the internal event label but retains the message.
+The isolated `427e8f9:curation/steps.mjs` submission case has no such wake.
+
+The workflow pass demonstrates use of delivered files, not independent
+polling, recovery from a stalled transfer, or handling an absent notification.
+It neither proves nor rules out a model-initiated status check. The shared
+wake path cannot by itself explain why acquisition failed while workflow
+passed. Keep notification delivery distinct from agent verification.
+
 ### HY4.1 comparison baseline: merged source, not a second observation
 
 The locally stored production `origin/main` at `eefeb3ee9a241c57663ffe693be0bdd076aa50da` includes the tested `e2a74db52298f4eaa0957f04ed947b5d3a72bc9b` as an ancestor. Both resolve to Git tree `2fdfb618c345e9d45ab0d3d3d65d81c75aae41de`. Use these immutable revisions rather than assuming a checkout named main contains that tree.
